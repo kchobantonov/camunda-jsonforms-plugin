@@ -6,36 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
-import org.everit.json.schema.ReadWriteContext;
-import org.everit.json.schema.Schema;
-import org.everit.json.schema.ValidationException;
-import org.everit.json.schema.Validator;
-import org.everit.json.schema.loader.SchemaLoader;
-import org.json.JSONObject;
-import org.json.JSONTokener;
+import com.networknt.schema.Schema;
+import com.networknt.schema.InputFormat;
+import com.networknt.schema.Error;
 import org.junit.jupiter.api.Test;
 
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsErrorObject;
-import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsValidatorException;
 
-/**
- * What a refused submission tells the person who made it.
- *
- * A form whose requirements depend on which action was submitted is an {@code allOf} of
- * {@code if}/{@code then} - the shape every conditional form takes - and a combinator reports
- * itself, not the field. everit's violation tree for a missing phone number is four deep:
- *
- * <pre>
- * allOf     #                   "only 1 subschema matches out of 2"
- *   allOf   #                   "only 1 subschema matches out of 2"
- *     then  #                   "input is invalid against the then schema"
- *       required #/attestation  "required key [phone] not found"
- * </pre>
- *
- * Only the last line is usable. Reporting the root and one level below it - which is what this
- * class used to do - answered with the same combinator message twice and dropped the rest, so
- * a form that needed a phone number came back saying "only 1 subschema matches out of 2".
- */
+/** Checks the field errors returned for conditional form submissions. */
 class DefaultJsonFormsValidatorTest {
 
     /** The shape of a form that asks for different things depending on the action taken. */
@@ -118,12 +96,8 @@ class DefaultJsonFormsValidatorTest {
         assertTrue(error.getMessage().contains("reason"), error.getMessage());
     }
 
-    /**
-     * everit describes most violations and not all of them: a failed {@code const} arrives
-     * with an empty message, which a client renders as an error marker with no text.
-     */
     @Test
-    void aViolationEveritDoesNotDescribeStillSaysSomething() {
+    void aConstViolationHasAMessage() {
         List<JsonFormsErrorObject> errors = validate(
                 "{\"taskActionName\": \"approve\", \"attestation\":"
                         + " {\"confirmed\": false, \"phone\": \"5553304417\"}}");
@@ -135,9 +109,9 @@ class DefaultJsonFormsValidatorTest {
                 "a violation with no text of its own still has to say something");
     }
 
-    /** Flattening never loses the failure itself, however shallow the tree. */
+    /** A refusal always includes at least one actionable error. */
     @Test
-    void aViolationWithNoCausesIsItsOwnLeaf() {
+    void aSimpleTypeViolationHasAnError() {
         List<JsonFormsErrorObject> errors = validate("{\"reason\": 7}");
 
         assertFalse(errors.isEmpty(), "a refusal must always carry at least one error");
@@ -149,17 +123,11 @@ class DefaultJsonFormsValidatorTest {
         return errors.get(0);
     }
 
-    /** Runs the validator's own flattening over a real violation tree. */
     private static List<JsonFormsErrorObject> validate(String data) {
-        Schema schema = SchemaLoader.builder()
-                .schemaJson(new JSONObject(new JSONTokener(CONDITIONAL_FORM)))
-                .draftV7Support().build().load().build();
-        try {
-            Validator.builder().failEarly().readWriteContext(ReadWriteContext.WRITE).build()
-                    .performValidation(schema, new JSONObject(new JSONTokener(data)));
-            throw new AssertionError("expected " + data + " to be refused");
-        } catch (ValidationException e) {
-            return List.copyOf(new DefaultJsonFormsValidator(null).toJsonFormsErrorObjects(e));
-        }
+        Schema schema = JsonFormsSchemaValidation.registry().getSchema(CONDITIONAL_FORM);
+        List<Error> errors = schema.validate(data, InputFormat.JSON,
+                context -> context.executionConfig(config -> config.readOnly(true).writeOnly(false)));
+        assertFalse(errors.isEmpty(), "expected " + data + " to be refused");
+        return new DefaultJsonFormsValidator(null).toJsonFormsErrorObjects(errors);
     }
 }

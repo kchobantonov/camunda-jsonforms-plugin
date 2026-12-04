@@ -38,10 +38,6 @@ import com.github.kchobantonov.camunda.jsonforms.plugin.validation.DefaultJsonFo
  * the answers a form gets today, and they are what a different validator would have to keep
  * giving for the swap to be a swap rather than a change in behaviour nobody asked for.
  *
- * {@code DefaultJsonFormsValidatorTest} is the opposite kind of test - it reaches into everit's
- * violation tree on purpose, because flattening that tree is this library's own work. Expect to
- * rewrite that one against any replacement; expect this one to pass unchanged.
- *
  * The form is {@code forms/Validation.schema.json}, which exists to have one property per
  * feature a submission can trip over.
  */

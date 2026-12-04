@@ -5,7 +5,6 @@ import static org.camunda.bpm.engine.impl.util.EnsureUtil.ensureNotNull;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Iterator;
@@ -28,9 +27,10 @@ import org.camunda.bpm.engine.impl.persistence.entity.ResourceEntity;
 import org.camunda.bpm.engine.impl.persistence.entity.TaskEntity;
 import org.camunda.bpm.engine.impl.persistence.entity.TaskManager;
 import org.camunda.bpm.engine.variable.VariableMap;
-import org.json.JSONException;
-import org.json.JSONObject;
-import org.json.JSONTokener;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.util.RawValue;
 import org.springframework.util.Assert;
 
 /**
@@ -38,6 +38,7 @@ import org.springframework.util.Assert;
  * attached json forms schema.
  */
 public class JsonFormsFormService extends org.camunda.bpm.engine.impl.FormServiceImpl {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
     private final JsonFormsPathResourceResolver resolver;
 
     public JsonFormsFormService(JsonFormsPathResourceResolver resolver) {
@@ -101,23 +102,35 @@ public class JsonFormsFormService extends org.camunda.bpm.engine.impl.FormServic
                 if (deploymentEntity != null) {
                     InputStream schema = getSchema(task, deploymentEntity);
                     if (schema != null) {
-                        try {
-                            JSONObject jsonSchema = new JSONObject(
-                                    new JSONTokener(new InputStreamReader(schema, StandardCharsets.UTF_8)));
+                        try (schema) {
+                            JsonNode jsonSchema = MAPPER.readTree(schema);
+                            if (jsonSchema == null || !jsonSchema.isObject()) return result;
 
-                            JSONObject properties = jsonSchema.optJSONObject("properties");
-                            if (properties != null) {
+                            VariableMap evaluationValues = result;
+                            if (formVariableNames != null && !formVariableNames.isEmpty()) {
+                                // Conditions may depend on variables outside the requested subset.
+                                // Read those serialized so inspecting a selector cannot load classes.
+                                evaluationValues = new GetTaskFormVariablesCmd(resourceId, null, false)
+                                        .execute(commandContext);
+                                for (String name : result.keySet()) {
+                                    evaluationValues.putValueTyped(name, result.getValueTyped(name));
+                                }
+                            }
+                            JsonFormsReadFilter.filter(result, jsonSchema.toString(), evaluationValues);
+
+                            JsonNode properties = jsonSchema.get("properties");
+                            if (properties != null && properties.isObject()) {
                                 for (Iterator<Map.Entry<String, Object>> entryIterator = result.entrySet()
                                         .iterator(); entryIterator.hasNext();) {
                                     Map.Entry<String, Object> entry = entryIterator.next();
-                                    JSONObject property = properties.optJSONObject(entry.getKey());
+                                    JsonNode property = properties.get(entry.getKey());
 
-                                    if (property == null || property.optBoolean("writeOnly")) {
+                                    if (property == null || property.path("writeOnly").asBoolean(false)) {
                                         entryIterator.remove();
                                     }
                                 }
                             }
-                        } catch (JSONException e) {
+                        } catch (IOException e) {
                             // ignore invalid JSON schema
                         }
                     }
@@ -272,30 +285,21 @@ public class JsonFormsFormService extends org.camunda.bpm.engine.impl.FormServic
         ensureNotNull(DeploymentResourceNotFoundException.class,
                 "no resource found with name '" + uischemaResourcePath + "' in " + source, "resource", uischema);
 
-        StringBuilder result = new StringBuilder();
-        result.append("{");
-        result.append(JSONObject.quote(schemaResourcePath));
-        result.append(":");
-        result.append(schema);
+        ObjectNode result = MAPPER.createObjectNode();
+        result.putRawValue(schemaResourcePath, new RawValue(schema));
 
         appendIfPresent(result, uischemaResourcePath, uischema);
         appendIfPresent(result, i18nResourcePath, read(lookup, i18nResourcePath));
         appendIfPresent(result, uischemasResourcePath, read(lookup, uischemasResourcePath));
         appendIfPresent(result, uidataResourcePath, read(lookup, uidataResourcePath));
 
-        result.append("}");
-
         return new ByteArrayInputStream(result.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    private static void appendIfPresent(StringBuilder result, String resourcePath, String content) {
-        if (content == null) {
-            return;
+    private static void appendIfPresent(ObjectNode result, String resourcePath, String content) {
+        if (content != null) {
+            result.putRawValue(resourcePath, new RawValue(content));
         }
-        result.append(",");
-        result.append(JSONObject.quote(resourcePath));
-        result.append(":");
-        result.append(content);
     }
 
     /** One resource as a string, or null when it is not there or cannot be read. */

@@ -2,9 +2,8 @@ package com.github.kchobantonov.camunda.jsonforms.demo.quickstart;
 
 import java.util.Collections;
 
-import org.everit.json.schema.Schema;
-import org.everit.json.schema.Validator;
-import org.json.JSONObject;
+import com.networknt.schema.Schema;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsErrorObject;
@@ -20,10 +19,10 @@ public class LoadRequestValidator extends DefaultJsonFormsValidator {
   }
 
   @Override
-  protected void additionalValidations(Validator validator, Schema schema, JSONObject object)
+  protected void additionalValidations(Schema schema, ObjectNode object)
       throws JsonFormsValidatorException {
 
-    if (object.has("firstName") && "TestValidation".equals(object.getString("firstName"))) {
+    if ("TestValidation".equals(object.path("firstName").asText())) {
       JsonFormsErrorObject error = JsonFormsErrorObject.builder()
           .message("Invalid First Name")
           .instancePath("/firstName")

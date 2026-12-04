@@ -2,8 +2,7 @@ package com.github.kchobantonov.camunda.jsonforms.plugin.validation;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,14 +23,6 @@ import org.camunda.bpm.engine.impl.persistence.entity.TaskEntity;
 import org.camunda.bpm.model.bpmn.instance.FlowElement;
 import org.camunda.bpm.model.bpmn.instance.StartEvent;
 import org.camunda.spin.json.SpinJsonNode;
-import org.everit.json.schema.FormatValidator;
-import org.everit.json.schema.ReadWriteContext;
-import org.everit.json.schema.Schema;
-import org.everit.json.schema.ValidationException;
-import org.everit.json.schema.Validator;
-import org.everit.json.schema.loader.SchemaLoader;
-import org.json.JSONObject;
-import org.json.JSONTokener;
 import org.springframework.util.Assert;
 
 import org.slf4j.Logger;
@@ -41,8 +32,17 @@ import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsErrorObject;
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsPathResourceResolver;
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsValidatorException;
 import com.github.kchobantonov.camunda.jsonforms.plugin.Utils;
+import com.networknt.schema.Error;
+import com.networknt.schema.Schema;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldValidator {
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     private static final Logger LOG = LoggerFactory.getLogger(DefaultJsonFormsValidator.class);
     private JsonFormsPathResourceResolver resolver;
 
@@ -76,44 +76,38 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
                         + "was NOT validated", formKey, deploymentId);
             }
             if (resource != null) {
-                JSONObject jsonSchema = new JSONObject(
-                        new JSONTokener(new InputStreamReader(resource, StandardCharsets.UTF_8)));
-
-                JSONObject object = new JSONObject();
-                VariableMap variables = Variables.fromMap(submittedValues);
-                for (String name : variables.keySet()) {
-                    TypedValue typed = variables.getValueTyped(name);
-                    Object value = validationValue(typed, name);
-                    if (value instanceof InputStream) {
-                        JSONObject properties = jsonSchema.optJSONObject("properties");
-                        JSONObject property = properties == null ? null : properties.optJSONObject(name);
-                        if (property != null && "string".equals(property.optString("type"))
-                                && "binary".equals(property.optString("format"))) {
-                            property.remove("type");
+                try (resource) {
+                    JsonNode jsonSchema = MAPPER.readTree(resource);
+                    ObjectNode object = MAPPER.createObjectNode();
+                    VariableMap variables = Variables.fromMap(submittedValues);
+                    for (String name : variables.keySet()) {
+                        TypedValue typed = variables.getValueTyped(name);
+                        Object value = validationValue(typed, name);
+                        if (value instanceof InputStream) {
+                            JsonNode property = jsonSchema.path("properties").path(name);
+                            if (property instanceof ObjectNode propertyObject
+                                    && "string".equals(property.path("type").asText())
+                                    && "binary".equals(property.path("format").asText())) {
+                                propertyObject.remove("type");
+                            }
+                            object.put(name, value.toString());
+                        } else if (value != null) {
+                            // A submitted Java null remains absent, matching the existing contract.
+                            object.set(name, (JsonNode) value);
                         }
                     }
-                    object.put(name, value);
-                }
 
-                SchemaLoader loader = SchemaLoader.builder()
-                        .schemaJson(jsonSchema)
-                        .addFormatValidator("password", FormatValidator.NONE)
-                        .draftV7Support()
-                        .build();
-
-                Schema schema = loader.load().build();
-
-                try {
-                    Validator validator = Validator.builder()
-                            .failEarly()
-                            .readWriteContext(ReadWriteContext.WRITE)
-                            .build();
-                    validator.performValidation(schema, object);
-
-                    additionalValidations(validator, schema, object);
+                    Schema schema = JsonFormsSchemaValidation.registry().getSchema(jsonSchema);
+                    // Networknt flags name the forbidden annotation: writes forbid readOnly.
+                    List<Error> errors = schema.validate(object,
+                            context -> context.executionConfig(config -> config.readOnly(true).writeOnly(false)));
+                    if (!errors.isEmpty()) {
+                        throw new JsonFormsValidatorException(toJsonFormsErrorObjects(errors));
+                    }
+                    additionalValidations(schema, object);
                     return true;
-                } catch (ValidationException e) {
-                    throw new JsonFormsValidatorException(toJsonFormsErrorObjects(e), e.getMessage(), e);
+                } catch (IOException exception) {
+                    throw new IllegalArgumentException("Invalid JSON form schema", exception);
                 }
             }
         }
@@ -140,100 +134,37 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
             return serialized == null ? null : parseSerializedJson(serialized, name);
         }
         Object value = typed.getValue();
-        if (value instanceof SpinJsonNode) return new JSONTokener(value.toString()).nextValue();
-        return value == null || value instanceof InputStream ? value : JSONObject.wrap(value);
+        if (value instanceof SpinJsonNode) return parseSerializedJson(value.toString(), name);
+        return value == null || value instanceof InputStream ? value : MAPPER.valueToTree(value);
     }
 
     private Object parseSerializedJson(String serialized, String name) {
         try {
-            JSONTokener tokener = new JSONTokener(serialized);
-            Object value = tokener.nextValue();
-            if (tokener.nextClean() != 0) throw new org.json.JSONException("Trailing JSON content");
+            JsonNode value = MAPPER.readTree(serialized);
+            if (value == null || value.isMissingNode()) throw new IllegalArgumentException("Empty JSON content");
             return value;
-        } catch (org.json.JSONException exception) {
+        } catch (IOException | IllegalArgumentException exception) {
             throw new JsonFormsValidatorException(List.of(new JsonFormsErrorObject(
                     "type", "/" + name.replace("~", "~0").replace("/", "~1"), null,
                     "Variable must contain serialized JSON")), "Invalid serialized JSON variable", exception);
         }
     }
 
-    /**
-     * The failures a client can act on: the leaves of the violation tree.
-     *
-     * A combinator hides the real cause behind itself. Validating a form whose requirements
-     * depend on which action was submitted - {@code allOf} of {@code if}/{@code then}, the
-     * shape every conditional form takes - produces a tree like
-     *
-     * <pre>
-     * allOf     #                   "only 1 subschema matches out of 2"
-     *   allOf   #                   "only 1 subschema matches out of 2"
-     *     then  #                   "input is invalid against the then schema"
-     *       required #/attestation  "required key [phone] not found"
-     * </pre>
-     *
-     * Only the last line names a field. Walking one level down reported the first two - the
-     * same message twice - and dropped the one the person filling the form needed, so a
-     * missing phone number came back as "only 1 subschema matches out of 2".
-     *
-     * The pointer is converted on the way out. everit writes a JSON pointer with a leading
-     * {@code #}; an AJV {@code instancePath}, which is what a JsonForms client matches against
-     * its controls, does not - so {@code #/attestation/phone} has to become
-     * {@code /attestation/phone} for the error to land on the field rather than nowhere.
-     */
-    protected List<JsonFormsErrorObject> toJsonFormsErrorObjects(ValidationException exception) {
+    /** Networknt reports actionable errors with JSON Pointer instance locations. */
+    protected List<JsonFormsErrorObject> toJsonFormsErrorObjects(List<Error> errors) {
         List<JsonFormsErrorObject> result = new ArrayList<>();
-        collectLeaves(exception, result);
-
-        if (result.isEmpty()) {
-            // a violation with no causes is its own leaf; this only guards against a future
-            // everit reporting an empty tree, which would otherwise answer with no errors
-            result.add(toErrorObject(exception));
+        for (Error error : errors) {
+            String message = error.getMessage();
+            if (message == null || message.isBlank()) {
+                message = "does not satisfy \"" + error.getKeyword() + "\"";
+            }
+            result.add(new JsonFormsErrorObject(error.getKeyword(), error.getInstanceLocation().toString(),
+                    error.getSchemaLocation().toString(), message));
         }
         return result;
     }
 
-    private void collectLeaves(ValidationException exception, List<JsonFormsErrorObject> into) {
-        List<ValidationException> causes = exception.getCausingExceptions();
-
-        if (causes.isEmpty()) {
-            into.add(toErrorObject(exception));
-            return;
-        }
-        for (ValidationException cause : causes) {
-            collectLeaves(cause, into);
-        }
-    }
-
-    private JsonFormsErrorObject toErrorObject(ValidationException exception) {
-        return new JsonFormsErrorObject(exception.getKeyword(), instancePath(exception.getPointerToViolation()),
-                exception.getSchemaLocation(), message(exception));
-    }
-
-    /**
-     * everit does not describe every violation it reports - a failed {@code const} comes back
-     * with an empty message - and a client that renders what it is given then shows an error
-     * marker with no text against the field. Naming the rule that was broken is little, but it
-     * is more than nothing.
-     */
-    private static String message(ValidationException exception) {
-        String message = exception.getErrorMessage();
-
-        if (message != null && !message.trim().isEmpty()) {
-            return message;
-        }
-        String keyword = exception.getKeyword();
-        return keyword == null ? "is not valid" : "does not satisfy \"" + keyword + "\"";
-    }
-
-    /** everit's {@code #/a/b} as AJV's {@code /a/b}; the document root as the empty path. */
-    private static String instancePath(String pointerToViolation) {
-        if (pointerToViolation == null) {
-            return null;
-        }
-        return pointerToViolation.startsWith("#") ? pointerToViolation.substring(1) : pointerToViolation;
-    }
-
-    protected void additionalValidations(Validator validator, Schema schema, JSONObject object)
+    protected void additionalValidations(Schema schema, ObjectNode object)
             throws JsonFormsValidatorException {
 
     }

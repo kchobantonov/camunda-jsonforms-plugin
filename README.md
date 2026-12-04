@@ -228,6 +228,33 @@ tell a submitted value from a process variable that was already there, so it cou
 enforce `additionalProperties: false` - the clause that defends a process's own identifiers
 from being rewritten by a completion.
 
+Server-side schemas are validated with `com.networknt:json-schema-validator:2.0.8`
+(Jackson 2, compatible with the Spring Boot dependency management in this project).
+Draft 7 is the default; explicit Draft 4 and Draft 6 schemas are also supported.
+Submissions use a write context: `readOnly: true` values are refused and `writeOnly: true`
+values are accepted. False access annotations do not restrict a value. These rules also apply
+inside references, arrays and selected conditional branches. `required` remains independent
+of access annotations, matching the previous validator: a required readOnly property cannot
+be omitted or submitted, so submission schemas should not declare that combination.
+The form service removes writeOnly values recursively when returning task form variables,
+including nested objects, arrays, references, pattern properties and conditional branches.
+Redaction applies to serialized and deserialized Spin JSON and JSON Object variables, and
+never changes stored process variables. For alternatives such as `anyOf`, values marked
+writeOnly in any evaluated branch are hidden conservatively, even if that branch fails other
+constraints. Opaque non-JSON Object variables are omitted because they cannot be inspected.
+Redacted deserialized Object values use JSON-shaped maps/lists while retaining the variable's
+serialization metadata. Unchanged values and file metadata retain their original types.
+
+Standard Draft 7 formats such as `email` are asserted; renderer hints such as `password` and
+`binary` remain accepted. Camunda variable conversion, optional null omission and binary file
+handling retain their existing behavior. Validation errors retain the JsonForms error shape
+and JSON Pointer instance paths; message wording and the number/order of errors can differ.
+
+Custom validators extending `DefaultJsonFormsValidator` must update their hook to
+`additionalValidations(com.networknt.schema.Schema schema, com.fasterxml.jackson.databind.node.ObjectNode object)`.
+The Everit `Validator` argument has been removed. The demo's `LoadRequestValidator` shows
+this signature. The hook still runs after successful schema validation.
+
 ## Developers Documentation
 
 ### First time setup
