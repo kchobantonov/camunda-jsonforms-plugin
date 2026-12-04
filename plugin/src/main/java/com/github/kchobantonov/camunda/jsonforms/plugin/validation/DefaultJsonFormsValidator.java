@@ -4,6 +4,10 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -34,6 +38,7 @@ import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsValidatorExcept
 import com.github.kchobantonov.camunda.jsonforms.plugin.Utils;
 import com.networknt.schema.Error;
 import com.networknt.schema.Schema;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,10 +46,48 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldValidator {
     private static final ObjectMapper MAPPER = new ObjectMapper()
+            .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     private static final Logger LOG = LoggerFactory.getLogger(DefaultJsonFormsValidator.class);
-    private JsonFormsPathResourceResolver resolver;
+    private final JsonFormsPathResourceResolver resolver;
+    private final Map<String, LoadedSchema> schemaCache = Collections.synchronizedMap(
+            new LinkedHashMap<String, LoadedSchema>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, LoadedSchema> eldest) {
+                    return size() > 512;
+                }
+            });
+
+    private record LoadedSchema(JsonNode json, Schema schema) {
+    }
+
+    /** Return null for custom schema sources that can change without a deployment. */
+    protected String schemaCacheKey(String formKey, String deploymentId) {
+        String location = Utils.getDeploymentLocation(formKey);
+        return location == null || deploymentId == null ? null : deploymentId + '\n' + location;
+    }
+
+    private LoadedSchema loadSchema(String formKey, String deploymentId) {
+        String key = schemaCacheKey(formKey, deploymentId);
+        LoadedSchema cached = key == null ? null : schemaCache.get(key);
+        if (cached != null) return cached;
+        InputStream resource = getSchema(formKey, deploymentId);
+        if (resource == null) return null;
+        try (resource) {
+            JsonNode json = MAPPER.readTree(resource);
+            if (json == null || json.isMissingNode()) {
+                throw new IllegalArgumentException("Empty JSON form schema");
+            }
+            Schema schema = JsonFormsSchemaValidation.registry().getSchema(json);
+            schema.initializeValidators();
+            LoadedSchema loaded = new LoadedSchema(json, schema);
+            if (key != null) schemaCache.put(key, loaded);
+            return loaded;
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("Invalid JSON form schema", exception);
+        }
+    }
 
     public DefaultJsonFormsValidator(JsonFormsPathResourceResolver resolver) {
         this.resolver = resolver;
@@ -63,8 +106,8 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
         if (formKey != null && formKey.startsWith(Utils.CAMUNDA_JSONFORMS_URL)) {
             String deploymentId = getDeploymentId(variableScope);
 
-            InputStream resource = getSchema(formKey, deploymentId);
-            if (resource == null) {
+            LoadedSchema loaded = loadSchema(formKey, deploymentId);
+            if (loaded == null) {
                 // Deliberately still a pass - refusing here would take down every form whose
                 // schema has not been deployed yet, which is not this class's call to make. But
                 // it is silent, and silence is the failure mode that matters: a schema resource
@@ -75,44 +118,71 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
                 LOG.warn("no schema resource for form key {} in deployment {} - the submission "
                         + "was NOT validated", formKey, deploymentId);
             }
-            if (resource != null) {
-                try (resource) {
-                    JsonNode jsonSchema = MAPPER.readTree(resource);
-                    ObjectNode object = MAPPER.createObjectNode();
-                    VariableMap variables = Variables.fromMap(submittedValues);
-                    for (String name : variables.keySet()) {
-                        TypedValue typed = variables.getValueTyped(name);
-                        Object value = validationValue(typed, name);
-                        if (value instanceof InputStream) {
-                            JsonNode property = jsonSchema.path("properties").path(name);
-                            if (property instanceof ObjectNode propertyObject
-                                    && "string".equals(property.path("type").asText())
-                                    && "binary".equals(property.path("format").asText())) {
-                                propertyObject.remove("type");
-                            }
-                            object.put(name, value.toString());
-                        } else if (value != null) {
-                            // A submitted Java null remains absent, matching the existing contract.
-                            object.set(name, (JsonNode) value);
+            if (loaded != null) {
+                ObjectNode object = MAPPER.createObjectNode();
+                VariableMap variables = Variables.fromMap(submittedValues);
+                for (String name : variables.keySet()) {
+                    Object value = validationValue(variables.getValueTyped(name), name);
+                    JsonNode property = loaded.json.path("properties").path(name);
+                    if (value instanceof InputStream) {
+                        if (!declares(property, loaded.json, "format", "binary", new HashSet<>())) {
+                            throw new JsonFormsValidatorException(List.of(new JsonFormsErrorObject(
+                                    "type", "/" + name.replace("~", "~0").replace("/", "~1"), null,
+                                    "File variables require a binary schema")));
                         }
+                        // Validate presence and schema structure without consuming the stored stream.
+                        // This placeholder does not validate the file's content or size.
+                        object.put(name, "");
+                    } else if (value != null) {
+                        object.set(name, (JsonNode) value);
+                    } else if (declares(property, loaded.json, "type", "null", new HashSet<>())
+                            || declares(property, loaded.json, "enum", null, new HashSet<>())
+                            || declares(property, loaded.json, "const", null, new HashSet<>())) {
+                        object.putNull(name);
                     }
-
-                    Schema schema = JsonFormsSchemaValidation.registry().getSchema(jsonSchema);
-                    // Networknt flags name the forbidden annotation: writes forbid readOnly.
-                    List<Error> errors = schema.validate(object,
-                            context -> context.executionConfig(config -> config.readOnly(true).writeOnly(false)));
-                    if (!errors.isEmpty()) {
-                        throw new JsonFormsValidatorException(toJsonFormsErrorObjects(errors));
-                    }
-                    additionalValidations(schema, object);
-                    return true;
-                } catch (IOException exception) {
-                    throw new IllegalArgumentException("Invalid JSON form schema", exception);
                 }
+
+                // Networknt flags name the forbidden annotation: writes forbid readOnly.
+                List<Error> errors = loaded.schema.validate(object,
+                        context -> context.executionConfig(config -> config.readOnly(true).writeOnly(false)));
+                if (!errors.isEmpty()) {
+                    throw new JsonFormsValidatorException(toJsonFormsErrorObjects(errors));
+                }
+                additionalValidations(loaded.schema, object);
             }
         }
 
         return true;
+    }
+
+    /** Detect explicit declarations; full validation still enforces intersecting constraints. */
+    private boolean declares(JsonNode node, JsonNode root, String keyword, String value, Set<String> refs) {
+        JsonNode declaration = node.path(keyword);
+        if (matches(declaration, value)) return true;
+        if (declaration.isArray()) {
+            for (JsonNode entry : declaration) {
+                if (matches(entry, value)) return true;
+            }
+        }
+        String ref = node.path("$ref").asText("");
+        if (ref.startsWith("#/") && refs.add(ref)) {
+            try {
+                if (declares(root.at(java.net.URI.create(ref).getFragment()),
+                        root, keyword, value, refs)) return true;
+            } finally {
+                refs.remove(ref);
+            }
+        }
+        for (String combinator : List.of("oneOf", "anyOf", "allOf")) {
+            for (JsonNode branch : node.path(combinator)) {
+                if (declares(branch, root, keyword, value, refs)) return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matches(JsonNode node, String value) {
+        return value == null ? node.isNull() : node.isTextual() && value.equals(node.textValue());
     }
 
     /** Validate serialized JSON without loading application classes from the engine. */
@@ -158,12 +228,22 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
             if (message == null || message.isBlank()) {
                 message = "does not satisfy \"" + error.getKeyword() + "\"";
             }
-            result.add(new JsonFormsErrorObject(error.getKeyword(), error.getInstanceLocation().toString(),
-                    error.getSchemaLocation().toString(), message));
+            JsonFormsErrorObject converted = new JsonFormsErrorObject(error.getKeyword(),
+                    error.getInstanceLocation().toString(), error.getSchemaLocation().toString(), message);
+            Map<String, Object> params = new LinkedHashMap<>();
+            if (error.getProperty() != null) {
+                if ("required".equals(error.getKeyword())) params.put("missingProperty", error.getProperty());
+                if ("additionalProperties".equals(error.getKeyword())) {
+                    params.put("additionalProperty", error.getProperty());
+                }
+            }
+            converted.setParams(params);
+            result.add(converted);
         }
         return result;
     }
 
+    /** The compiled schema may be cached and must not be modified by the hook. */
     protected void additionalValidations(Schema schema, ObjectNode object)
             throws JsonFormsValidatorException {
 

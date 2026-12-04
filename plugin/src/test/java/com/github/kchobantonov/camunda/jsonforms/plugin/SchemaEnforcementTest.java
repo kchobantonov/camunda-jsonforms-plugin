@@ -170,9 +170,8 @@ class SchemaEnforcementTest {
   }
 
   /**
-   * A file upload arrives as a stream, and the schema calls it a string. The validator drops
-   * the declared type for a {@code format: binary} property rather than refuse the stream for
-   * not being text - without which no form with an upload on it could be submitted at all.
+   * A file upload arrives as a stream. A binary property validates its presence using an empty
+   * string placeholder without changing the schema or consuming the file.
    */
   @Test
   void aStreamSatisfiesAStringDeclaredAsBinary() {

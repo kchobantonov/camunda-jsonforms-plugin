@@ -162,9 +162,10 @@ Zero, false and empty strings are preserved. `writeOnly` properties are not load
 
 Null is included in form data when the property's `type`, `enum`, `const`, `oneOf` or
 `anyOf` declaration admits it; otherwise it is omitted. This is a lightweight check, not a
-full schema evaluator for references or intersecting constraints. Backend handling of required
-nullable properties remains a limitation: a submitted Java null is currently treated as an
-absent property during validation.
+full schema evaluator for references or intersecting constraints. The backend preserves submitted
+Java nulls for properties explicitly declaring null through these keywords, `allOf`, or local
+JSON Pointer references. Other Java nulls remain absent for compatibility. The full schema
+validator still enforces intersecting constraints on preserved nulls.
 
 File uploads use base64 data URLs. File variables are currently omitted from form data on read;
 file metadata display and download controls are not implemented by this mapping.
@@ -246,14 +247,26 @@ Redacted deserialized Object values use JSON-shaped maps/lists while retaining t
 serialization metadata. Unchanged values and file metadata retain their original types.
 
 Standard Draft 7 formats such as `email` are asserted; renderer hints such as `password` and
-`binary` remain accepted. Camunda variable conversion, optional null omission and binary file
-handling retain their existing behavior. Validation errors retain the JsonForms error shape
-and JSON Pointer instance paths; message wording and the number/order of errors can differ.
+`binary` remain accepted. File streams require a `format: binary` property (directly, through
+local JSON Pointer references, or a composition branch). They are represented by an empty
+string during validation, without changing the schema or consuming the stream. This checks
+presence and schema structure, not file content or size; string constraints see the empty
+placeholder. Use separate upload checks for content and size requirements.
+Serialized JSON rejects duplicate keys and trailing content while preserving decimal precision.
+Validation errors retain the JsonForms error shape and JSON Pointer instance paths, including
+AJV `params.missingProperty` and `params.additionalProperty` for property errors; message
+wording and the number/order of errors can differ.
+
+Compiled deployment schemas are cached per validator instance by deployment id and resource
+location, with at most 512 entries. Path schemas are reloaded on each submission so edits take
+effect immediately. Custom schema sources that can change under the same deployment and
+location should override `schemaCacheKey` to return null.
 
 Custom validators extending `DefaultJsonFormsValidator` must update their hook to
 `additionalValidations(com.networknt.schema.Schema schema, com.fasterxml.jackson.databind.node.ObjectNode object)`.
 The Everit `Validator` argument has been removed. The demo's `LoadRequestValidator` shows
-this signature. The hook still runs after successful schema validation.
+this signature. The hook still runs after successful schema validation. Its compiled schema
+may be shared across submissions and must not be modified.
 
 ## Developers Documentation
 

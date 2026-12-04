@@ -33,7 +33,8 @@ public class JsonFormsErrorObject implements Serializable {
    * (e.g., using [ajv-i18n](https://github.com/ajv-validator/ajv-i18n) package).
    * See below for parameters set by all keywords.
    */
-  private Object params;
+  @Builder.Default
+  private Object params = java.util.Collections.emptyMap();
 
   /**
    * set for errors in `propertyNames` keyword schema.
@@ -47,6 +48,7 @@ public class JsonFormsErrorObject implements Serializable {
   private String message;
 
   public JsonFormsErrorObject(String keyword, String instancePath, String schemaPath, String message) {
+    this();
     this.keyword = keyword;
     this.instancePath = instancePath;
     this.schemaPath = schemaPath;
@@ -54,6 +56,7 @@ public class JsonFormsErrorObject implements Serializable {
   }
 
   public JsonFormsErrorObject(String instancePath, String message) {
+    this();
     this.instancePath = instancePath;
     this.message = message;
   }
