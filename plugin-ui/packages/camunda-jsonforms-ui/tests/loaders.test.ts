@@ -24,7 +24,8 @@ for (const [entry, tag, other] of [
         expect(frame.contentDocument?.body?.dataset.error).toBeUndefined();
         expect(frame.contentDocument?.body?.dataset.ready).toBe('true');
       },
-      { timeout: 20000 },
+      // A fresh iframe loads the full source graph, including cold Vite transforms on CI.
+      { timeout: 45000 },
     );
     const registry = frame.contentWindow!.customElements;
     expect(registry.get(tag)).toBeDefined();
@@ -32,5 +33,5 @@ for (const [entry, tag, other] of [
     expect(Boolean(registry.get('camunda-jsonforms-appearance'))).toBe(
       entry === 'camunda-jsonforms-workflow',
     );
-  });
+  }, 60000);
 }
