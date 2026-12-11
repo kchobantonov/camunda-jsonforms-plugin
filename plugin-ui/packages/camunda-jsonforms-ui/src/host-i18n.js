@@ -124,6 +124,7 @@ export function activeHostLocale(services = {}) {
   const translate = services.translate ?? service('$translate');
   return translate?.use() || document.documentElement.lang || navigator.language || 'en';
 }
+/** @public Used by the separately packaged Camunda Tasklist plugin. */
 export function observeHostLocale(callback, services = {}) {
   let previous;
   const update = () => {

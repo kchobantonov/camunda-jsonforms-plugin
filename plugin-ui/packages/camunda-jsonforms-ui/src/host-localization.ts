@@ -6,7 +6,7 @@ const chrome = (messages: Record<string, string>) =>
   Object.fromEntries(
     Object.entries(messages).map(([key, value]) => ['camundaForms.' + key, value]),
   );
-export const hostCatalogs = {
+const hostCatalogs = {
   en: chrome(hostMessages.en),
   de: { ...germanRenderer, ...chrome(hostMessages.de) },
 };

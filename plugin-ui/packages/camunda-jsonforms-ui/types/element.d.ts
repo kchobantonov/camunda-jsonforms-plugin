@@ -58,7 +58,7 @@ export interface CamundaElementOptions {
 export type CamundaElement = HTMLElement &
   CamundaElementOptions & {
     translateHost(key: string, params?: Record<string, unknown>): string;
-  refresh(): Promise<void>;
+    refresh(): Promise<void>;
     reload(): Promise<void>;
     restart(): Promise<void>;
     reconcileInstance(id: string): Promise<void>;

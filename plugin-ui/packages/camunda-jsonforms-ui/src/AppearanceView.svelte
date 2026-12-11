@@ -13,7 +13,7 @@
     designSystemRadii,
     designSystemFonts,
   } from '@chobantonov/jsonforms-svelte-shadcn';
-  import { appearanceProperties, type AppearanceValue } from './appearance.svelte';
+  import { appearanceProperties, type AppearanceValue } from './appearance-model';
   import { isolatedStyles } from './styles';
   import css from './styles.css?inline';
   let {

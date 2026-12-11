@@ -420,12 +420,79 @@ updated versions of its separate invoice demo. No prebuilt Camunda image is need
 component, Cockpit integration, server validation and optional submission auditing.
 The history and Keycloak variants layer their integrations on the same base.
 
-The build installs the published renderer releases from the lockfile. Run:
+The build installs the published renderer releases from the lockfile. Run the
+following commands from the repository root. All three variants use the Docker Hub
+repository `kchobantonov/camunda-bpm-platform-jsonforms`, with separate tags:
+
+| Variant | Dockerfile | Example tag |
+| --- | --- | --- |
+| JSON Forms | `Dockerfile` | `tomcat-7.24.0-jsonforms-0.0.1` |
+| JSON Forms + history | `Dockerfile-history` | `tomcat-7.24.0-jsonforms-0.0.1-history` |
+| JSON Forms + history + Keycloak | `Dockerfile-history-keycloak` | `tomcat-7.24.0-jsonforms-0.0.1-history-keycloak` |
+
+Here `7.24.0` is the Camunda version and `0.0.1` is the integration release
+version, matching the Maven release version. Maven currently uses `0.0.1-SNAPSHOT`;
+for development images, use `0.0.1-SNAPSHOT` in the tag as well, and reserve `0.0.1`
+for the release. For a new integration release on the same Camunda runtime,
+increment only the integration version, for example to `0.0.2`. Keep released
+version tags unchanged for reproducible deployments.
+
+Build and publish the three images:
 
 ```sh
-docker build -t camunda-jsonforms:7.24.0 .
-docker run --rm -p 8080:8080 camunda-jsonforms:7.24.0
+IMAGE=kchobantonov/camunda-bpm-platform-jsonforms
+TAG=tomcat-7.24.0-jsonforms-0.0.1
+
+docker build -f Dockerfile -t "$IMAGE:$TAG" .
+docker build -f Dockerfile-history -t "$IMAGE:$TAG-history" .
+docker build -f Dockerfile-history-keycloak -t "$IMAGE:$TAG-history-keycloak" .
+
+docker login
+docker push "$IMAGE:$TAG"
+docker push "$IMAGE:$TAG-history"
+docker push "$IMAGE:$TAG-history-keycloak"
 ```
+
+Optionally publish `tomcat-7.24.0` as a moving tag for the latest base JSON Forms
+integration on that Camunda version:
+
+```sh
+docker tag "$IMAGE:$TAG" "$IMAGE:tomcat-7.24.0"
+docker push "$IMAGE:tomcat-7.24.0"
+```
+
+Run the base image (append `-history` to the tag for the history variant):
+
+```sh
+docker run --rm -p 8080:8080 "$IMAGE:$TAG"
+```
+
+#### Configure an external Keycloak instance
+
+The Keycloak variant reads its connection settings at runtime, so the same image
+can connect to different Keycloak instances without rebuilding. Create a local
+`keycloak.env` file with your realm and client settings:
+
+```dotenv
+KEYCLOAK_ISSUER_URL=https://identity.example.com/realms/myrealm
+KEYCLOAK_ADMIN_URL=https://identity.example.com/admin/realms/myrealm
+KEYCLOAK_CLIENT_ID=camunda-identity-service
+KEYCLOAK_CLIENT_SECRET=replace-with-your-client-secret
+KEYCLOAK_ADMINISTRATOR_GROUP_NAME=camunda-admin
+```
+
+The URLs, client ID and client secret are required. The administrator group defaults
+to `camunda-admin`. Keep the environment file out of version control and the image.
+Configure the client, realm users/groups and authorizations on your Keycloak server.
+
+```sh
+docker run --rm -p 8080:8080 \
+  --env-file /path/to/keycloak.env \
+  "$IMAGE:$TAG-history-keycloak"
+```
+
+This variant provides Keycloak identity-provider integration for Camunda users and
+groups. Browser-based SSO/OIDC login requires additional configuration and implementation.
 
 Open <http://localhost:8080/camunda>. These images retain the standalone Tomcat
 runtime; they do not include the Spring Boot demo. See [Docker configuration](docs/docker.md)

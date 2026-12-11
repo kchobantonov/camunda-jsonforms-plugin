@@ -64,6 +64,8 @@ it('merges YAML-provided defaults below browser host overrides', () => {
 });
 
 it('loads the server config as same-origin JSON and surfaces failures', async () => {
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('document', { documentElement: { lang: 'en' } });
   const fetch = vi.fn().mockResolvedValue(Response.json({ config: { trim: true } }));
   vi.stubGlobal('fetch', fetch);
   expect(await loadConfiguration()).toEqual({ config: { trim: true } });
