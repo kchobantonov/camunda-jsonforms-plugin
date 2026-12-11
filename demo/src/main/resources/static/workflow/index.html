@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-mode="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Workflow forms</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1><a href="./">Workflow forms</a></h1>
+      <span id="process-name" class="hint"></span>
+      <span class="spacer"></span>
+      <span id="who" class="hint">Not logged in</span>
+      <button id="login-open" hidden>Log in</button>
+      <button id="logout" hidden>Log out</button>
+    </header>
+    <main>
+      <p id="status" role="status">Loading workflow demo…</p>
+      <section id="menu" hidden>
+        <p class="hint">
+          Choose a workflow. Public processes run without login; secured
+          processes ask you to log in first.
+        </p>
+        <div id="processes" class="processes"></div>
+      </section>
+      <form id="connection" class="login" method="post" hidden>
+        <h2>Log in</h2>
+        <p id="login-reason" class="hint"></p>
+        <label
+          >Username <input name="username" autocomplete="username" required
+        /></label>
+        <label
+          >Password
+          <input
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+        /></label>
+        <p id="login-error" role="alert"></p>
+        <div><button type="submit">Log in</button> <a href="./">Cancel</a></div>
+        <p class="hint">
+          Use your Camunda credentials. Login is shared with Tasklist and
+          Cockpit.
+        </p>
+      </form>
+      <section id="workspace" class="layout" hidden>
+        <div>
+          <nav>
+            <a href="./">All workflows</a>
+            <button id="refresh" type="button">Refresh current step</button>
+            <button id="restart" type="button">Start another request</button>
+          </nav>
+          <div id="workflow"></div>
+          <details>
+            <summary>Try suspension and recovery</summary>
+            <p>
+              Suspend the instance in Cockpit, then refresh or attempt an action
+              here. Reactivate it and choose Check again. Completing a task
+              elsewhere is reconciled on action or explicit refresh.
+            </p>
+          </details>
+        </div>
+        <aside>
+          <camunda-jsonforms-appearance
+            for="wf"
+            storage-key="camunda-workflow-appearance"
+          ></camunda-jsonforms-appearance>
+          <details open>
+            <summary>
+              Events <button id="clear-events" type="button">Clear</button>
+            </summary>
+            <pre id="events"></pre>
+          </details>
+        </aside>
+      </section>
+    </main>
+    <script type="module" src="./workflow.js"></script>
+  </body>
+</html>

@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>com.github.kchobantonov</groupId>
+    <groupId>io.github.kchobantonov</groupId>
     <artifactId>camunda-jsonforms-plugin-parent</artifactId>
     <version>0.0.1-SNAPSHOT</version>
   </parent>
@@ -17,31 +15,6 @@
 
   <build>
     <plugins>
-
-      <!-- Snapshot publish args -->
-      <plugin>
-        <groupId>org.codehaus.mojo</groupId>
-        <artifactId>build-helper-maven-plugin</artifactId>
-        <version>1.10</version>
-        <executions>
-          <execution>
-            <id>pnpm.publish.args</id>
-            <goals>
-              <goal>bsh-property</goal>
-            </goals>
-            <configuration>
-              <properties>
-                <property>pnpm.publish.args</property>
-              </properties>
-              <source>
-                pnpm.publish.args = project.getVersion().endsWith("-SNAPSHOT")
-                ? "--tag snapshot --no-git-checks"
-                : ""
-              </source>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
 
       <!-- Frontend / pnpm -->
       <plugin>
@@ -60,10 +33,10 @@
           <!-- install -->
           <execution>
             <id>install-node-and-pnpm</id>
-            <phase>initialize</phase>
             <goals>
               <goal>install-node-and-pnpm</goal>
             </goals>
+            <phase>initialize</phase>
           </execution>
 
           <execution>
@@ -71,6 +44,7 @@
             <goals>
               <goal>pnpm</goal>
             </goals>
+            <phase>generate-resources</phase>
             <configuration>
               <arguments>i --frozen-lockfile</arguments>
             </configuration>
@@ -82,120 +56,128 @@
             <goals>
               <goal>pnpm</goal>
             </goals>
+            <phase>generate-resources</phase>
             <configuration>
               <arguments>-r run build</arguments>
             </configuration>
           </execution>
 
-          <!-- publish -->
+          <!-- Verification is part of Maven verify, rather than a separate CI contract. -->
           <execution>
-            <id>pnpm-publish</id>
-            <phase>deploy</phase>
+            <id>frontend-lint</id>
             <goals>
               <goal>pnpm</goal>
             </goals>
+            <phase>verify</phase>
             <configuration>
-              <arguments>-r publish ${pnpm.publish.args}</arguments>
+              <arguments>lint</arguments>
             </configuration>
           </execution>
-
-          <!-- clean -->
           <execution>
-            <id>pnpm-clean</id>
-            <phase>clean</phase>
+            <id>frontend-format</id>
             <goals>
               <goal>pnpm</goal>
             </goals>
+            <phase>verify</phase>
             <configuration>
-              <arguments>-r run clean</arguments>
+              <arguments>check-format</arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>frontend-fallow</id>
+            <goals>
+              <goal>pnpm</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <arguments>fallow:check</arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>install-browser</id>
+            <goals>
+              <goal>pnpm</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <arguments>--filter camunda-jsonforms-ui exec playwright install chromium</arguments>
+              <skip>${skipBrowserTests}</skip>
+            </configuration>
+          </execution>
+          <execution>
+            <id>frontend-core-tests</id>
+            <goals>
+              <goal>pnpm</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <arguments>--filter @chobantonov/camunda-jsonforms test:coverage</arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>frontend-browser-tests</id>
+            <goals>
+              <goal>pnpm</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <arguments>--filter camunda-jsonforms-ui test:coverage</arguments>
+              <skip>${skipBrowserTests}</skip>
+            </configuration>
+          </execution>
+          <execution>
+            <id>pack-workflow</id>
+            <goals>
+              <goal>pnpm</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <arguments>pack:ui</arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>verify-workflow-package</id>
+            <goals>
+              <goal>pnpm</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <arguments>test:package</arguments>
+              <skip>${skipBrowserTests}</skip>
             </configuration>
           </execution>
 
         </executions>
       </plugin>
 
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-clean-plugin</artifactId>
+        <version>3.4.0</version>
+        <configuration>
+          <filesets>
+            <fileset>
+              <directory>${project.basedir}/packages/camunda/lib</directory>
+            </fileset>
+            <fileset>
+              <directory>${project.basedir}/packages/camunda-jsonforms-form/dist</directory>
+            </fileset>
+            <fileset>
+              <directory>${project.basedir}/packages/camunda-jsonforms-workflow/dist</directory>
+            </fileset>
+            <fileset>
+              <directory>${project.basedir}/.artifacts</directory>
+            </fileset>
+            <fileset>
+              <directory>${project.basedir}/packages/camunda/coverage</directory>
+            </fileset>
+            <fileset>
+              <directory>${project.basedir}/packages/camunda-jsonforms-ui/coverage</directory>
+            </fileset>
+          </filesets>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
-
-  <!-- Release preparation -->
-  <profiles>
-    <profile>
-      <id>prepare-release</id>
-      <build>
-        <plugins>
-
-          <plugin>
-            <groupId>com.github.eirslett</groupId>
-            <artifactId>frontend-maven-plugin</artifactId>
-            <version>${frontend-maven-plugin.version}</version>
-
-            <configuration>
-              <nodeVersion>${node.version}</nodeVersion>
-              <pnpmVersion>${pnpm.version}</pnpmVersion>
-              <workingDirectory>${frontend.working.directory}</workingDirectory>
-            </configuration>
-
-            <executions>
-
-              <!-- install deps -->
-              <execution>
-                <id>pnpm-install</id>
-                <phase>validate</phase>
-                <goals>
-                  <goal>pnpm</goal>
-                </goals>
-                <configuration>
-                  <arguments>i --frozen-lockfile</arguments>
-                </configuration>
-              </execution>
-
-              <!-- sync Maven version to ALL workspace packages -->
-              <execution>
-                <id>sync-version-to-package-json</id>
-                <phase>validate</phase>
-                <goals>
-                  <goal>pnpm</goal>
-                </goals>
-                <configuration>
-                  <arguments>-r version ${project.version} --no-git-tag-version</arguments>
-                </configuration>
-              </execution>
-
-            </executions>
-          </plugin>
-
-          <!-- Ensure JS files are committed by Maven Release -->
-          <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-scm-plugin</artifactId>
-            <version>2.0.1</version>
-            <executions>
-              <execution>
-                <id>package-json</id>
-                <phase>validate</phase>
-                <goals>
-                  <goal>add</goal>
-                </goals>
-                <configuration>
-                  <includes>
-                    **/package.json,
-                    pnpm-lock.yaml
-                  </includes>
-                  <excludes>
-                    **/node/**,
-                    **/node_modules/**
-                  </excludes>
-                  <message>
-                    [maven-release-plugin] sync package.json versions
-                  </message>
-                </configuration>
-              </execution>
-            </executions>
-          </plugin>
-
-        </plugins>
-      </build>
-    </profile>
-  </profiles>
 
 </project>

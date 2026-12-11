@@ -29,3 +29,27 @@ plugin-ui/packages/*/lib
 plugin-ui/packages/*/dist
 plugin-ui/packages/*/node_modules
 plugin-ui/packages/*/stats.html
+
+# Locally packed unpublished Svelte renderer inputs
+plugin-ui/.local-renderers/
+plugin-ui/.pnpm-store/
+plugin-ui/.artifacts/
+.renderer-source/
+
+# Workspace package-manager cache
+.pnpm-store/
+
+# Fallow analysis cache and reports
+plugin-ui/.fallow/
+
+# Demo-owned frontend dependencies
+demo/frontend/node_modules/
+
+# Docker preparation tooling dependencies
+docker-camunda-bpm-platform/node_modules/
+
+# Demo frontend static-analysis cache
+demo/frontend/.fallow/
+
+# Authored frontend code coverage reports
+plugin-ui/packages/*/coverage/

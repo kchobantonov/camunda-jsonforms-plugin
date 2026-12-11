@@ -81,7 +81,6 @@
         "picture": {
           "type": "string",
           "format": "uri",
-          "contentEncoding": "base64",
           "contentMediaType": "image/png"
         }
       },

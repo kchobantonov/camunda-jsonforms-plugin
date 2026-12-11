@@ -26,9 +26,110 @@ camunda:
   jsonforms:
     # Apply the form JSON Schema when a task is completed through TaskService or REST.
     validate-on-complete: true
+    validate-on-task-actions: true
+    validate-on-start: true
+    require-schema: true
+    submission-audit:
+      enabled: true
+      variable-name: __jsonformsSubmission
+      excluded-variables:
+        - password
+        - accessToken
+    # Shared renderer profile. Tasklist and Cockpit can override any key independently.
+    # This is the demo's baseline, not a restriction on what a deployed form can configure.
+    tasklist:
+      config: &demoRendererConfig
+        # Common controls: preventive constraints and presentation.
+        restrict: true
+        trim: false
+        readonly: false
+        separateReadonlyFromDisabled: false
+        showTypeIndicator: false
+        showUnfocusedDescription: false
+        hideRequiredAsterisk: false
+        # Hide required errors until first blur; other validation remains visible.
+        # Server submission errors are always shown immediately.
+        enableFilterErrorsBeforeTouch: true
+        filterErrorKeywordsBeforeTouch: [required]
+        # Arrays, objects and mixed-schema controls.
+        disableAdd: false
+        disableRemove: false
+        showSortButtons: false
+        collapseNewItems: false
+        hideAvatar: false
+        hideArraySummaryValidation: false
+        validateActiveBranch: true
+        allowAdditionalPropertiesIfMissing: false
+        allowEmptyPropertyNames: false
+        showBorder: true
+        # Optional overrides are deliberately unset to retain per-control / locale defaults.
+        # clearable: true
+        # placeholder: Enter a value
+        # dateFormat: MM/DD/YYYY
+        # dateSaveFormat: YYYY-MM-DD
+        # timeFormat: HH:mm
+        # timeSaveFormat: HH:mm:ss
+        # dateTimeFormat: MM/DD/YYYY HH:mm
+        # dateTimeSaveFormat: YYYY-MM-DDTHH:mm:ssZ
+        # ampm: false
+        # views: [year, month, day]
+        # language: json
+        # convertJson: true
+        # height: 320
+        # width: 100%
+        # monaco:
+        #   options: { minimap: { enabled: false } }
+        # agGridOptions: { pagination: true }
+        jsonformsExtended:
+          # Container defaults. Omit per-container collapsed keys to inherit this value.
+          collapsible: false
+          collapsed: false
+          conditionalFields: false
+          showDataIndicator: false
+          showValidationIndicatorCount: false
+          # showValidationIndicator: true # Otherwise each renderer uses its own default.
+          layoutDefaults:
+            gap: 16
+            wrap: false
+            gridColumns: 16
+          tuple:
+            vertical: false
+          radio:
+            vertical: false
+          mixed:
+            structuredLayout: tree
+          # Optional per-presentation overrides:
+          # array: { collapsed: false }
+          # group: { collapsed: false }
+          # accordion: { collapsed: false }
+          defaultTemplateLang: ractive
+          propagateErrors: false
+          dynamic:
+            enabled: false
+          dynamicValues:
+            enabled: false
+          markup:
+            typography: true
+            textParamSpans: false
+            markdown:
+              enabled: true
+              profile: basic
+          security:
+            # Explicit demo override: templates are trusted application resources.
+            # Generic web components keep script evaluation disabled by default.
+            allowScriptEvaluation: true
+            urlPolicy:
+              allowedSchemes: [https, http, mailto]
+              allowRelative: true
+              allowImageDataUrls: false
+    cockpit:
+      config:
+        <<: *demoRendererConfig
+        # Add Cockpit-only overrides here, e.g. showUnfocusedDescription: true.
   bpm:
     generic-properties.properties:
       historyTimeToLive: P180D
+      defaultUserPermissionNameForTask: TASK_WORK
     authorization:
       enabled: true     
     admin-user:

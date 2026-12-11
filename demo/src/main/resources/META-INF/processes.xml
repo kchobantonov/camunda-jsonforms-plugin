@@ -4,6 +4,8 @@
     <process-archive name="Demo">
         <properties>
             <property name="isDeleteUponUndeploy">false</property>
+            <!-- Redeploy the full bundle when form resources change. -->
+            <property name="isDeployChangedOnly">false</property>
             <property name="isScanForProcessDefinitions">true</property>
             <!-- <property name="resourceRootPath">BOOT-INF/classes/</property> -->
             <property name="additionalResourceSuffixes">json</property>

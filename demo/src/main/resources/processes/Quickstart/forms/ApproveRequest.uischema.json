@@ -58,7 +58,8 @@
         },
         {
           "type": "TemplateLayout",
-          "template": "<div class=\"container d-flex\"><span class=\"align-self-center text-h3\">{{ translate('label.requested-amount', 'Requested Amount:') }}</span><span class=\"grow\"></span><span class=\"text-h3\">${{ data.amount }}</span></div>"
+          "template": "<div style='display:flex;gap:1rem;align-items:center;font-size:1.5rem'><span >{{ translate('label.requested-amount', 'Requested Amount:') }}</span><span style='flex:1'></span><span >${{ data.amount }}</span></div>",
+          "lang": "ractive"
         }
       ],
       "label": "Loan Request"
@@ -91,17 +92,21 @@
               "options": {
                 "i18n": "button.approve"
               },
-              "variables": {
-                "approved": {
-                  "type": "boolean",
-                  "value": true
-                }
-              },
               "rule": {
                 "effect": "ENABLE",
                 "condition": {
                   "scope": "#/",
-                  "schema": { "$ref": "/#" }
+                  "schema": {
+                    "$ref": "/#"
+                  }
+                }
+              },
+              "params": {
+                "variables": {
+                  "approved": {
+                    "type": "boolean",
+                    "value": true
+                  }
                 }
               }
             },
@@ -113,19 +118,15 @@
               "options": {
                 "i18n": "button.decline"
               },
-              "variables": {
-                "approved": {
-                  "type": "boolean",
-                  "value": false
-                }
-              },
               "rule": {
                 "effect": "ENABLE",
                 "condition": {
                   "scope": "#/",
                   "schema": {
                     "allOf": [
-                      { "$ref": "/#" },
+                      {
+                        "$ref": "/#"
+                      },
                       {
                         "type": "object",
                         "properties": {
@@ -134,9 +135,19 @@
                             "minLength": 5
                           }
                         },
-                        "required": ["notes"]
+                        "required": [
+                          "notes"
+                        ]
                       }
                     ]
+                  }
+                }
+              },
+              "params": {
+                "variables": {
+                  "approved": {
+                    "type": "boolean",
+                    "value": false
                   }
                 }
               }

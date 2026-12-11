@@ -46,10 +46,7 @@ export enum AppErrorCode {
   SUBMIT_FORM = 'SUBMIT_FORM',
 }
 
-const codeErrors: Record<
-  AppErrorCode,
-  (params?: Record<string, string | undefined>) => string
-> = {
+const codeErrors: Record<AppErrorCode, (params?: Record<string, string | undefined>) => string> = {
   INVALID_CAMUNDA_FORM_CONFIG: (_params) => `Invalid configuration`,
   INVALID_CAMUNDA_FORM_KEY: (params) =>
     `Unsupported form key ${params?.formKey}. Missing path or deployment query parameters.`,
@@ -60,38 +57,26 @@ const codeErrors: Record<
   MISSING_JSONFORMS_SCHEMA: (_params) => `Unable to find form schema`,
   MISSING_JSONFORMS_UISCHEMA: (_params) => `Unable to find form UI`,
 
-  RETRIEVE_JSONFORMS_SCHEMA: (_params) =>
-    'Unable to retrieve form schema resource',
+  RETRIEVE_JSONFORMS_SCHEMA: (_params) => 'Unable to retrieve form schema resource',
   INVALID_JSONFORMS_SCHEMA: (_params) => 'Invalid form schema resource',
-  RETRIEVE_JSONFORMS_UISCHEMA: (_params) =>
-    'Unable to retrieve form UI resource',
+  RETRIEVE_JSONFORMS_UISCHEMA: (_params) => 'Unable to retrieve form UI resource',
   INVALID_JSONFORMS_UISCHEMA: (_params) => 'Invalid form UI resource',
-  RETRIEVE_JSONFORMS_I18N: (_params) =>
-    'Unable to retrieve form internationalization resource',
-  INVALID_JSONFORMS_I18N: (_params) =>
-    'Invalid form internationalization resource',
-  RETRIEVE_JSONFORMS_UISCHEMAS: (_params) =>
-    'Unable to retrieve form UI schemas resource',
+  RETRIEVE_JSONFORMS_I18N: (_params) => 'Unable to retrieve form internationalization resource',
+  INVALID_JSONFORMS_I18N: (_params) => 'Invalid form internationalization resource',
+  RETRIEVE_JSONFORMS_UISCHEMAS: (_params) => 'Unable to retrieve form UI schemas resource',
   INVALID_JSONFORMS_UISCHEMAS: (_params) => 'Invalid form UI schemas resource',
-  RETRIEVE_JSONFORMS_UIDATA: (_params) =>
-    'Unable to retrieve form UI data resource',
-  INVALID_JSONFORMS_UIDATA: (_params) =>
-    'Invalid form UI data resource',
+  RETRIEVE_JSONFORMS_UIDATA: (_params) => 'Unable to retrieve form UI data resource',
+  INVALID_JSONFORMS_UIDATA: (_params) => 'Invalid form UI data resource',
 
-  RETRIEVE_TASK_FORM_VARIABLES: (_params) =>
-    'Unable to retrieve form variables',
-  INVALID_TASK_FORM_VARIABLES_RESPONSE: (_params) =>
-    'Invalid form variables response',
+  RETRIEVE_TASK_FORM_VARIABLES: (_params) => 'Unable to retrieve form variables',
+  INVALID_TASK_FORM_VARIABLES_RESPONSE: (_params) => 'Invalid form variables response',
 
-  RETRIEVE_PROCESS_DEFINITION_FORM_VARIABLES: (_params) =>
-    'Unable to retrieve form variables',
+  RETRIEVE_PROCESS_DEFINITION_FORM_VARIABLES: (_params) => 'Unable to retrieve form variables',
   INVALID_PROCESS_DEFINITION_FORM_VARIABLES_RESPONSE: (_params) =>
     'Invalid form variables response',
 
-  RETRIEVE_DEPLOYMENT_RESOURCES: (_params) =>
-    'Unable to retrieve deployment resources',
-  INVALID_DEPLOYMENT_RESOURCES_RESPONSE: (_params) =>
-    'Invalid deployment resources response',
+  RETRIEVE_DEPLOYMENT_RESOURCES: (_params) => 'Unable to retrieve deployment resources',
+  INVALID_DEPLOYMENT_RESOURCES_RESPONSE: (_params) => 'Invalid deployment resources response',
 
   RETRIEVE_TASK: (_params) => 'Unable to retrieve task',
   INVALID_TASK_RESPONSE: (_params) => 'Invalid task response',
@@ -99,20 +84,16 @@ const codeErrors: Record<
   RETRIEVE_TASK_FORM: (_params) => 'Unable to retrieve task form',
   INVALID_TASK_FORM_RESPONSE: (_params) => 'Invalid task form response',
 
-  RETRIEVE_TASK_DEPLOYED_FORM: (_params) =>
-    'Unable to retrieve task deployed form',
-  INVALID_TASK_DEPLOYED_FORM_RESPONSE: (_params) =>
-    'Invalid task deployed form response',
+  RETRIEVE_TASK_DEPLOYED_FORM: (_params) => 'Unable to retrieve task deployed form',
+  INVALID_TASK_DEPLOYED_FORM_RESPONSE: (_params) => 'Invalid task deployed form response',
 
   RETRIEVE_PROCESS_DEFINITION_DEPLOYED_START_FORM: (_params) =>
     'Unable to retrieve process definition deployed start form',
   INVALID_PROCESS_DEFINITION_DEPLOYED_START_FORM_RESPONSE: (_params) =>
     'Invalid process definition deployed start form response',
 
-  RETRIEVE_PROCESS_DEFINITION: (_params) =>
-    'Unable to retrieve process definition',
-  INVALID_PROCESS_DEFINITION_RESPONSE: (_params) =>
-    'Invalid process definition response',
+  RETRIEVE_PROCESS_DEFINITION: (_params) => 'Unable to retrieve process definition',
+  INVALID_PROCESS_DEFINITION_RESPONSE: (_params) => 'Invalid process definition response',
   RETRIEVE_PROCESS_DEFINITION_START_FORM: (_params) =>
     'Unable to retrieve process definition start form',
   INVALID_PROCESS_DEFINITION_START_FORM_RESPONSE: (_params) =>
@@ -130,7 +111,7 @@ export class AppException extends Error {
     code: AppErrorCode,
     cause?: Error,
     errorParams?: Record<string, string | undefined>,
-    data?: any
+    data?: any,
   ) {
     super(`${codeErrors[code](errorParams)}`);
 

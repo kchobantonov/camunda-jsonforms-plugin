@@ -1,85 +1,37 @@
 {
   "name": "@chobantonov/camunda-jsonforms",
   "version": "0.0.1-SNAPSHOT",
-  "main": "lib/camunda-jsonforms.cjs.js",
-  "module": "lib/camunda-jsonforms.esm.js",
-  "typings": "lib/index.d.ts",
+  "private": true,
+  "license": "Apache-2.0",
   "files": [
-    "lib",
-    "src"
+    "lib"
   ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    }
+  },
   "scripts": {
-    "clean": "rimraf lib",
-    "prebuild": "rimraf lib",
-    "build": "run-p type-check \"build-only {@}\" --",
-    "watch": "vite build --watch",
-    "test": "vitest --watch=false",
-    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
-    "type-check": "vue-tsc --build --force"
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "vp test --run",
+    "clean": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\"",
+    "test:coverage": "vp test --run --coverage"
   },
   "dependencies": {
-    "@chobantonov/jsonforms-vuetify-renderers": "catalog:",
-    "ajv": "^8.6.1",
-    "ajv-keywords": "^5.1.0",
-    "core-js": "^3.9.1",
-    "dayjs": "^1.10.6",
-    "json-refs": "^3.0.15"
-  },
-  "peerDependencies": {
     "@jsonforms/core": "catalog:",
-    "@jsonforms/vue": "catalog:",
-    "@jsonforms/vue-vuetify": "catalog:",
-    "vue": "catalog:",
-    "vuetify": "catalog:"
+    "ajv": "catalog:",
+    "ajv-formats": "catalog:",
+    "lodash": "^4.18.1"
   },
   "devDependencies": {
-    "@jsonforms/core": "catalog:",
-    "@jsonforms/vue": "catalog:",
-    "@jsonforms/vue-vuetify": "catalog:",
-    "@mdi/font": "^7.4.47",
-    "@monaco-editor/loader": "^1.4.0",
-    "@rushstack/eslint-patch": "^1.8.0",
-    "@tsconfig/node20": "^20.1.4",
-    "@types/jsdom": "^21.1.6",
-    "@types/lodash": "^4.14.172",
-    "@types/node": "^20.12.5",
-    "@vitejs/plugin-vue": "^5.0.4",
-    "@vitejs/plugin-vue-jsx": "^3.1.0",
-    "@vitest/coverage-v8": "^1.6.0",
-    "@vue/compiler-dom": "catalog:",
-    "@vue/eslint-config-prettier": "^9.0.0",
-    "@vue/eslint-config-typescript": "^13.0.0",
-    "@vue/test-utils": "^2.4.5",
-    "@vue/tsconfig": "^0.5.1",
-    "ajv": "^8.6.1",
-    "ajv-errors": "^3.0.0",
-    "ajv-i18n": "^4.2.0",
-    "ajv-keywords": "^5.1.0",
-    "core-js": "^3.9.1",
-    "cross-env": "^7.0.3",
-    "dayjs": "^1.10.6",
-    "eslint": "^8.57.0",
-    "eslint-plugin-vue": "^9.23.0",
-    "eslint-plugin-vue-scoped-css": "^2.8.0",
-    "jsdom": "^24.0.0",
-    "json-refs": "3.0.15",
-    "lodash": "^4.17.21",
-    "maska": "^2.1.11",
-    "monaco-editor": "^0.49.0",
-    "npm-run-all2": "^6.1.2",
-    "prettier": "^3.2.5",
-    "resize-observer-polyfill": "^1.5.1",
-    "rollup-plugin-postcss": "^4.0.2",
-    "typedoc": "~0.25.3",
-    "vite": "^5.2.8",
-    "vite-plugin-dts": "^3.9.1",
-    "vite-plugin-node-polyfills": "^0.21.0",
-    "vite-plugin-static-copy": "^1.0.5",
-    "vite-plugin-vuetify": "^2.0.3",
-    "vitest": "^1.4.0",
-    "vue": "catalog:",
-    "vue-eslint-parser": "^9.4.2",
-    "vue-tsc": "^2.0.11",
-    "vuetify": "catalog:"
+    "@types/lodash": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
   }
 }

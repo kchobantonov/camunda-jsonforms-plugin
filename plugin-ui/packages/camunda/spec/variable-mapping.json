@@ -641,7 +641,7 @@
       },
       "variables": {
         "sample": {
-          "type": "Json",
+          "type": "Null",
           "value": null,
           "valueInfo": {}
         }
@@ -705,11 +705,7 @@
       }
     }
   ],
-  "unsupportedFormats": [
-    "application/xml",
-    "application/x-java-serialized-object",
-    "text/plain"
-  ],
+  "unsupportedFormats": ["application/xml", "application/x-java-serialized-object", "text/plain"],
   "reject": [
     {
       "name": "Json array with wrong item type",

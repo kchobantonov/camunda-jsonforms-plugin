@@ -6,7 +6,8 @@
       "elements": [
         {
           "type": "TemplateLayout",
-          "template": "<img :src=\"data.loanRequest.picture\" height=\"100\" width=\"100\"/>"
+          "template": "<img src=\"{{data.loanRequest.picture}}\" height=\"100\" width=\"100\"/>",
+          "lang": "ractive"
         },
         {
           "type": "Control",
@@ -34,8 +35,7 @@
       "type": "Label",
       "text": "Your name at loading is {{ data.loanRequest?.name }}",
       "options": {
-        "template": true,
-        "v-once": true
+        "template": true
       }
     },
     {
@@ -54,7 +54,8 @@
         },
         {
           "type": "TemplateLayout",
-          "template": "<span v-if=\"data.loanRequest?.name == 'John'\">{{ data.loanRequest?.name }}</span>"
+          "template": "{{#if data.loanRequest && data.loanRequest.name === 'John'}}<span>{{data.loanRequest.name}}</span>{{/if}}",
+          "lang": "ractive"
         }
       ]
     },
@@ -92,17 +93,21 @@
           "options": {
             "i18n": "button.approve"
           },
-          "variables": {
-            "approved": {
-              "type": "boolean",
-              "value": true
-            }
-          },
           "rule": {
             "effect": "ENABLE",
             "condition": {
               "scope": "#/",
-              "schema": { "$ref": "/#" }
+              "schema": {
+                "$ref": "/#"
+              }
+            }
+          },
+          "params": {
+            "variables": {
+              "approved": {
+                "type": "boolean",
+                "value": true
+              }
             }
           }
         },
@@ -114,10 +119,12 @@
           "options": {
             "i18n": "button.decline"
           },
-          "variables": {
-            "approved": {
-              "type": "boolean",
-              "value": false
+          "params": {
+            "variables": {
+              "approved": {
+                "type": "boolean",
+                "value": false
+              }
             }
           }
         },
@@ -126,15 +133,19 @@
           "action": "camunda:error",
           "label": "Can't Decide Error",
           "color": "red",
-          "errorCode": "myError",
-          "errorMessage": "my error message"
+          "params": {
+            "errorCode": "myError",
+            "errorMessage": "my error message"
+          }
         },
         {
           "type": "Button",
           "action": "camunda:escalation",
           "label": "Escalation",
-          "color": "greem",
-          "escalationCode": "myescalation"
+          "color": "green",
+          "params": {
+            "escalationCode": "myescalation"
+          }
         }
       ]
     }

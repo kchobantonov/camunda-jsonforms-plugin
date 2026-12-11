@@ -1,0 +1,193 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+          package_json_file: plugin-ui/package.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - name: Validate release tag and versions
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_REF: ${{ github.ref }}
+        run: |
+          test "$RELEASE_REF" = "refs/tags/$RELEASE_TAG"
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 "refs/tags/$RELEASE_TAG")"
+          VERSION="${RELEASE_TAG#v}"
+          node plugin-ui/scripts/check-release.mjs "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Install browser system libraries
+        run: |
+          pnpm --dir plugin-ui install --frozen-lockfile
+          pnpm --dir plugin-ui --filter camunda-jsonforms-ui exec playwright install-deps chromium
+      - run: mvn -B clean verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-coverage-and-api-reports
+          if-no-files-found: warn
+          path: |
+            coverage/target/site/jacoco-aggregate/**
+            plugin/target/site/jacoco/**
+            demo/target/site/jacoco/**
+            plugin-ui/packages/*/coverage/**
+            plugin/target/reports/apidocs/**
+            plugin/target/checkstyle-result.xml
+            demo/target/checkstyle-result.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workflow-npm
+          path: plugin-ui/.artifacts/*.tgz
+          if-no-files-found: error
+
+  maven:
+    needs: verify
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+      - name: Publish Maven artifacts
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn -B -Prelease -DskipBrowserTests=true deploy
+
+  npm:
+    needs: verify
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.15.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: workflow-npm
+          path: npm-artifacts
+      - name: Publish verified workflow tarball
+        run: node plugin-ui/scripts/publish-workflow.mjs npm-artifacts
+
+  docker:
+    needs: verify
+    runs-on: ubuntu-24.04
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - file: Dockerfile
+            suffix: ''
+          - file: Dockerfile-history
+            suffix: -history
+          - file: Dockerfile-history-keycloak
+            suffix: -history-keycloak
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build versioned image
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          SUFFIX: ${{ matrix.suffix }}
+          DOCKERFILE: ${{ matrix.file }}
+          REVISION: ${{ needs.verify.outputs.sha }}
+        run: |
+          CAMUNDA_VERSION=$(sed -n 's:.*<camunda.platform.version>\(.*\)</camunda.platform.version>.*:\1:p' pom.xml)
+          IMAGE="kchobantonov/camunda-bpm-platform-jsonforms:tomcat-$CAMUNDA_VERSION-jsonforms-$VERSION$SUFFIX"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker buildx build --load --platform linux/amd64 --file "$DOCKERFILE" \
+            --build-arg "VERSION=$CAMUNDA_VERSION" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            --label "org.opencontainers.image.source=https://github.com/kchobantonov/camunda-jsonforms-plugin" \
+            --tag "$IMAGE" .
+      - name: Smoke test base and history images
+        if: matrix.suffix != '-history-keycloak'
+        run: |
+          docker run -d --name camunda-release-test -p 8080:8080 "$IMAGE"
+          trap 'docker logs camunda-release-test; docker rm -f camunda-release-test' EXIT
+          curl --fail --retry 60 --retry-all-errors --retry-delay 2 --retry-max-time 180 http://localhost:8080/camunda/app/cockpit/default/
+          node docker-camunda-bpm-platform/tests/smoke.mjs http://localhost:8080
+      - name: Push image
+        run: docker push "$IMAGE"
+
+  github-release:
+    needs: [verify, maven, npm, docker]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: workflow-npm
+          path: npm-artifacts
+      - name: Publish GitHub release after all registries succeed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          sha256sum npm-artifacts/*.tgz > npm-artifacts/SHA256SUMS
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" --verify-tag --generate-notes
+          fi
+          gh release upload "v$VERSION" npm-artifacts/* --clobber

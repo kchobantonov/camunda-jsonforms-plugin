@@ -14,16 +14,15 @@
       "scope": "#/properties/invoiceNumber"
     },
     {
-      "type": "DataProvider",
-      "url": "{{ context.camundaFormConfig.url }}/user",
+      "type": "VerticalLayout",
       "elements": [
         {
           "type": "Control",
           "scope": "#/properties/reviewer",
           "options": {
-            "variant": "data-provider-select",
-            "item-text": "{{ firstName }} {{ lastName }}",
-            "item-value": "{{ id }}"
+            "camunda": {
+              "users": true
+            }
           }
         }
       ]
@@ -37,7 +36,9 @@
         "effect": "ENABLE",
         "condition": {
           "scope": "#/",
-          "schema": { "$ref": "/#" }
+          "schema": {
+            "$ref": "/#"
+          }
         }
       }
     }

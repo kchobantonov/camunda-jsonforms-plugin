@@ -1,3 +1,7 @@
+import { redactWriteOnly } from './schema';
+import type { WriteProgress } from './rest';
+import { isFormDefinition, resolveFormDefinition } from './resources';
+import { resolveUserChoices } from './lookups';
 import type {
   JsonFormsUISchemaRegistryEntry,
   JsonSchema,
@@ -42,8 +46,8 @@ import {
   RESOURCE_UISCHEMAS_SUFFIX,
   RESOURCE_UIDATA_SUFFIX,
 } from './types';
-import { parseAndTransformUISchemaRegistryEntries } from '@chobantonov/jsonforms-vuetify-renderers';
-import { reactive } from 'vue';
+const parseAndTransformUISchemaRegistryEntries = (text: string) => JSON.parse(text);
+
 import {
   attachCamundaVariable,
   decodeCamundaVariable,
@@ -51,10 +55,7 @@ import {
   encodeButtonVariables,
 } from './variables';
 
-export const getParameterByName = (
-  name: string,
-  url: string | undefined,
-): string | null => {
+export const getParameterByName = (name: string, url: string | undefined): string | null => {
   if (!url) return null;
 
   const parts = url.split('?');
@@ -83,8 +84,10 @@ export class CamundaFormApi {
       case 'camunda:resolve-without-data':
         return 'resolve';
       case 'camunda:error':
+      case 'camunda:error-without-data':
         return 'bpmnError';
       case 'camunda:escalation':
+      case 'camunda:escalation-without-data':
         return 'bpmnEscalation';
     }
   }
@@ -96,6 +99,7 @@ export class CamundaFormApi {
     context: CamundaFormContext,
     action: Action,
     payload?: Record<string, any>,
+    progress: WriteProgress = {},
   ) {
     if (!payload) {
       payload = {};
@@ -106,10 +110,7 @@ export class CamundaFormApi {
       variables: encodeButtonVariables(schema, payload.variables ?? {}),
     };
 
-    const includeDataVariables =
-      action == 'camunda:submit' ||
-      action == 'camunda:resolve' ||
-      action == 'camunda:complete';
+    const includeDataVariables = !action.endsWith('-without-data');
 
     if (includeDataVariables) {
       const dataVariables = {};
@@ -120,8 +121,10 @@ export class CamundaFormApi {
               dataVariables,
               key,
               schema.properties![key],
-              data[key],
+              data[key] === undefined ? null : data[key],
             );
+          } else if (isTaskIdConfig(context.camundaFormConfig) && context.data?.[key] != null) {
+            attachCamundaVariable(dataVariables, key, schema.properties![key], null);
           }
         });
       }
@@ -142,12 +145,20 @@ export class CamundaFormApi {
       'Content-Type': 'application/json',
     };
 
-    const response = await client.fetch(url, {
-      body: JSON.stringify(payload),
-      headers,
-      method: 'post',
-    });
+    const response = await client.fetch(
+      url,
+      {
+        body: JSON.stringify(payload),
+        headers,
+        method: 'post',
+      },
+      progress,
+    );
 
+    if (progress.sent && progress.answer !== response)
+      throw new Error('The submission response was replaced; verify its outcome before retrying.');
+    if (response.redirected)
+      throw new Error('The submission was redirected; verify its outcome before retrying.');
     if (!response.ok) {
       let errorMessage = response.statusText;
       let errorAsJson: any = undefined;
@@ -156,7 +167,7 @@ export class CamundaFormApi {
         if (errorAsJson.message) {
           errorMessage = errorAsJson.message;
         }
-      } catch (e) {
+      } catch {
         // ignore
       }
       throw new AppException(
@@ -168,6 +179,7 @@ export class CamundaFormApi {
         errorAsJson,
       );
     }
+    return response;
   }
 
   submitFormUrl(context: CamundaFormContext, action: Action): string {
@@ -197,9 +209,7 @@ export class CamundaFormApi {
         });
       }
       if (context.camundaFormConfig.tenantId) {
-        return `${
-          context.camundaFormConfig.url
-        }/process-definition/key/${encodeURIComponent(
+        return `${context.camundaFormConfig.url}/process-definition/key/${encodeURIComponent(
           context.camundaFormConfig.processDefinitionKey,
         )}/tenant-id/${encodeURIComponent(
           context.camundaFormConfig.tenantId,
@@ -223,11 +233,7 @@ export class CamundaFormApi {
     };
 
     if (isTaskIdConfig(camundaFormConfig)) {
-      const taskForm = await getTaskForm(
-        client,
-        camundaFormConfig.url,
-        camundaFormConfig.taskId,
-      );
+      const taskForm = await getTaskForm(client, camundaFormConfig.url, camundaFormConfig.taskId);
       if (!taskForm.key) {
         throw new AppException(AppErrorCode.INVALID_TASK_FORM_RESPONSE);
       }
@@ -259,17 +265,28 @@ export class CamundaFormApi {
       }
     }
 
-    const { schema, schemaUrl, uischema, i18n, uischemas, uidata } =
-      await this.loadResources(client, result.taskForm, camundaFormConfig);
+    const {
+      schema: loadedSchema,
+      schemaUrl,
+      uischema,
+      i18n,
+      uischemas,
+      uidata,
+      config,
+      data: initialData,
+    } = await this.loadResources(client, result.taskForm, camundaFormConfig);
+    const schema = await resolveUserChoices(client, camundaFormConfig.url, loadedSchema, uischema);
     if (i18n) {
       result.translations = i18n;
     }
 
-    forOwn(schema?.properties, (property) =>
-      resolveVariableDescriptor(property),
-    );
+    forOwn(schema?.properties, (property) => resolveVariableDescriptor(property));
 
     const data: any = {};
+    for (const [name, value] of Object.entries(initialData ?? {})) {
+      if (schema?.properties?.[name] && !(schema.properties[name] as JsonSchema7).writeOnly)
+        data[name] = value;
+    }
 
     const variableNames: string[] = [];
 
@@ -312,20 +329,39 @@ export class CamundaFormApi {
     forOwn(result.variables, function (value: VariableValue, key: string) {
       const property = schema?.properties?.[key];
       if (!property || (property as JsonSchema7).writeOnly) return;
-      const decoded = decodeCamundaVariable(value, property);
+      const decoded = decodeCamundaVariable(value, property, schema);
       if (decoded !== undefined) data[key] = decoded;
+      else delete data[key];
     });
 
+    const safeData = redactWriteOnly(data, schema) ?? {};
+    const safeVariables: Record<string, VariableValue> = {};
+    for (const [name, original] of Object.entries(result.variables ?? {})) {
+      const property = schema?.properties?.[name];
+      if (!property) continue;
+      const raw = decodeCamundaVariable(original, property, schema);
+      const safe = redactWriteOnly(raw ?? null, property, schema);
+      if (safe === undefined || (raw !== undefined && !Object.hasOwn(safeData, name))) continue;
+      safeVariables[name] =
+        raw !== undefined && ['Json', 'Object'].includes(original.type)
+          ? {
+              ...original,
+              value:
+                typeof original.value === 'string'
+                  ? JSON.stringify(safeData[name])
+                  : safeData[name],
+            }
+          : original;
+    }
+    result.variables = safeVariables;
+    result.config = config;
     result.schema = schema;
     result.schemaUrl = schemaUrl;
     result.uischema = uischema;
-    result.data = data;
+    result.data = safeData;
     result.uischemas = uischemas;
-    result.uidata = reactive<Record<string, any>>(uidata);
+    result.uidata = uidata ?? {};
 
-    if (!(result.schema as any).$id) {
-      (result.schema as any).$id = '/';
-    }
     return result as CamundaFormContext;
   }
 
@@ -338,27 +374,37 @@ export class CamundaFormApi {
       CAMUNDA_FORM_KEY_QUERY_PARAM_DEPLOYMENT,
       taskForm.key,
     );
-    const pathLocation = getParameterByName(
-      CAMUNDA_FORM_KEY_QUERY_PARAM_PATH,
-      taskForm.key,
-    );
+    const pathLocation = getParameterByName(CAMUNDA_FORM_KEY_QUERY_PARAM_PATH, taskForm.key);
 
+    if (pathLocation && deploymentLocation)
+      throw new Error('A form key must select path or deployment, not both');
+    const resourceLocation = pathLocation ?? deploymentLocation;
+    if (resourceLocation) {
+      try {
+        return await this.loadResourcesFromDeployedForm(
+          client,
+          resourceLocation,
+          camundaFormConfig,
+        );
+      } catch (error) {
+        if (client.options?.signal?.aborted || isFormDefinition(resourceLocation)) throw error;
+        const status =
+          (error as AppException).cause instanceof ResponseException
+            ? ((error as AppException).cause as ResponseException).code
+            : undefined;
+        if (![404, 405, 501, 502, 503, 504].includes(status ?? 0)) throw error;
+      }
+    }
     if (pathLocation) {
       if (!this.validPathLocation(pathLocation)) {
-        throw new AppException(
-          AppErrorCode.INVALID_CAMUNDA_FORM_KEY_PATH_PARAM,
-          undefined,
-          {
-            formKey: taskForm.key,
-            CAMUNDA_FORM_KEY_QUERY_PARAM_PATH: pathLocation,
-          },
-        );
+        throw new AppException(AppErrorCode.INVALID_CAMUNDA_FORM_KEY_PATH_PARAM, undefined, {
+          formKey: taskForm.key,
+          CAMUNDA_FORM_KEY_QUERY_PARAM_PATH: pathLocation,
+        });
       }
       // path should already start with /
       const contextPath =
-        taskForm.contextPath && taskForm.contextPath !== '/'
-          ? taskForm.contextPath
-          : '';
+        taskForm.contextPath && taskForm.contextPath !== '/' ? taskForm.contextPath : '';
 
       let resourcePath = contextPath + pathLocation;
       try {
@@ -369,32 +415,14 @@ export class CamundaFormApi {
       return this.loadResourcesFromPath(client, resourcePath);
     } else if (deploymentLocation) {
       if (!this.validDeploymentLocation(deploymentLocation)) {
-        throw new AppException(
-          AppErrorCode.INVALID_CAMUNDA_FORM_KEY_DEPLOYMENT_PARAM,
-          undefined,
-          {
-            formKey: taskForm.key,
-            CAMUNDA_FORM_KEY_QUERY_PARAM_DEPLOYMENT: deploymentLocation,
-          },
-        );
-      }
-
-      // try to load all resources with one call but that depends if the JsonFormsFormServicePlugin was installed on the server side
-      try {
-        return await this.loadResourcesFromDeployedForm(
-          client,
-          deploymentLocation,
-          camundaFormConfig,
-        );
-      } catch (e) {
-        // ignore any errors for deployed forms but rest interceptors will be notified for that.
+        throw new AppException(AppErrorCode.INVALID_CAMUNDA_FORM_KEY_DEPLOYMENT_PARAM, undefined, {
+          formKey: taskForm.key,
+          CAMUNDA_FORM_KEY_QUERY_PARAM_DEPLOYMENT: deploymentLocation,
+        });
       }
 
       // load the resources by looking into the deployed resources
-      const deploymentId = await this.getDeploymentId(
-        client,
-        camundaFormConfig,
-      );
+      const deploymentId = await this.getDeploymentId(client, camundaFormConfig);
       return this.loadResourcesFromDeployment(
         client,
         deploymentLocation,
@@ -409,9 +437,7 @@ export class CamundaFormApi {
   }
 
   private validDeploymentLocation(location?: string | null) {
-    return (
-      location !== undefined && location !== null && location.trim().length > 0
-    );
+    return location !== undefined && location !== null && location.trim().length > 0;
   }
 
   private validPathLocation(location?: string | null) {
@@ -423,18 +449,11 @@ export class CamundaFormApi {
     );
   }
 
-  private async getDeploymentId(
-    client: RestClient,
-    camundaFormConfig: CamundaFormConfig,
-  ) {
+  private async getDeploymentId(client: RestClient, camundaFormConfig: CamundaFormConfig) {
     // last check directly for resources
     let deploymentId: string | undefined = undefined;
     if (isTaskIdConfig(camundaFormConfig)) {
-      const task = await getTask(
-        client,
-        camundaFormConfig.url,
-        camundaFormConfig.taskId,
-      );
+      const task = await getTask(client, camundaFormConfig.url, camundaFormConfig.taskId);
       if (!task.processDefinitionId) {
         throw new AppException(AppErrorCode.INVALID_TASK_RESPONSE);
       }
@@ -444,9 +463,7 @@ export class CamundaFormApi {
         task.processDefinitionId,
       );
       if (!processDefinition.deploymentId) {
-        throw new AppException(
-          AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE,
-        );
+        throw new AppException(AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE);
       }
       deploymentId = processDefinition.deploymentId;
     } else if (isProcessDefinitionIdConfig(camundaFormConfig)) {
@@ -456,9 +473,7 @@ export class CamundaFormApi {
         camundaFormConfig.processDefinitionId,
       );
       if (!processDefinition.deploymentId) {
-        throw new AppException(
-          AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE,
-        );
+        throw new AppException(AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE);
       }
       deploymentId = processDefinition.deploymentId;
     } else if (isProcessDefinitionKeyConfig(camundaFormConfig)) {
@@ -469,9 +484,7 @@ export class CamundaFormApi {
         camundaFormConfig.tenantId,
       );
       if (!processDefinition.deploymentId) {
-        throw new AppException(
-          AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE,
-        );
+        throw new AppException(AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE);
       }
       deploymentId = processDefinition.deploymentId;
     } else {
@@ -510,12 +523,18 @@ export class CamundaFormApi {
       throw new AppException(AppErrorCode.INVALID_CAMUNDA_FORM_CONFIG);
     }
 
+    if (isFormDefinition(deploymentLocation)) {
+      return {
+        ...(await resolveFormDefinition(deploymentLocation, resources, async () => {
+          throw new Error('Server returned an unresolved form definition');
+        })),
+        schemaUrl: `${camundaFormConfig.url}/${encodeURIComponent(deploymentLocation)}`,
+      };
+    }
     const schema = resources[`${deploymentLocation + RESOURCE_SCHEMA_SUFFIX}`];
-    const uischema =
-      resources[`${deploymentLocation + RESOURCE_UISCHEMA_SUFFIX}`];
+    const uischema = resources[`${deploymentLocation + RESOURCE_UISCHEMA_SUFFIX}`];
     const i18n = resources[`${deploymentLocation + RESOURCE_I18N_SUFFIX}`];
-    const uischemas =
-      resources[`${deploymentLocation + RESOURCE_UISCHEMAS_SUFFIX}`];
+    const uischemas = resources[`${deploymentLocation + RESOURCE_UISCHEMAS_SUFFIX}`];
     const uidata = resources[`${deploymentLocation + RESOURCE_UIDATA_SUFFIX}`];
 
     const schemaUrl = `${camundaFormConfig.url}/${encodeURIComponent(
@@ -529,13 +548,19 @@ export class CamundaFormApi {
       throw new AppException(AppErrorCode.MISSING_JSONFORMS_UISCHEMA);
     }
 
-    return { schema, schemaUrl, uischema, i18n, uischemas, uidata };
+    return {
+      schema,
+      schemaUrl,
+      uischema,
+      i18n,
+      uischemas,
+      uidata,
+      config: undefined,
+      data: undefined,
+    };
   }
 
-  private async loadResourcesFromPath(
-    client: RestClient,
-    pathLocation: string,
-  ) {
+  private async loadResourcesFromPath(client: RestClient, pathLocation: string) {
     const schemaUrl = `${pathLocation}${RESOURCE_SCHEMA_SUFFIX}`;
     const schemaResponse = await client.fetch(schemaUrl).catch((e) => {
       throw new AppException(AppErrorCode.RETRIEVE_JSONFORMS_SCHEMA, e);
@@ -566,11 +591,9 @@ export class CamundaFormApi {
       });
     }
 
-    const i18nResponse = await client
-      .fetch(`${pathLocation}${RESOURCE_I18N_SUFFIX}`)
-      .catch((e) => {
-        throw new AppException(AppErrorCode.RETRIEVE_JSONFORMS_I18N, e);
-      });
+    const i18nResponse = await client.fetch(`${pathLocation}${RESOURCE_I18N_SUFFIX}`).catch((e) => {
+      throw new AppException(AppErrorCode.RETRIEVE_JSONFORMS_I18N, e);
+    });
     if (i18nResponse.ok) {
       i18n = await i18nResponse.json().catch((e) => {
         throw new AppException(AppErrorCode.INVALID_JSONFORMS_I18N, e);
@@ -589,10 +612,7 @@ export class CamundaFormApi {
       try {
         uischemas = parseAndTransformUISchemaRegistryEntries(uischemasJsonText);
       } catch (e) {
-        throw new AppException(
-          AppErrorCode.INVALID_JSONFORMS_UISCHEMAS,
-          e as Error,
-        );
+        throw new AppException(AppErrorCode.INVALID_JSONFORMS_UISCHEMAS, e as Error);
       }
     }
 
@@ -607,7 +627,16 @@ export class CamundaFormApi {
       });
     }
 
-    return { schema, schemaUrl, uischema, i18n, uischemas, uidata };
+    return {
+      schema,
+      schemaUrl,
+      uischema,
+      i18n,
+      uischemas,
+      uidata,
+      config: undefined,
+      data: undefined,
+    };
   }
 
   private async loadResourcesFromDeployment(
@@ -616,11 +645,7 @@ export class CamundaFormApi {
     deploymentId: string,
     camundaFormConfig: CamundaFormConfig,
   ) {
-    const resources = await getDeploymentResources(
-      client,
-      camundaFormConfig.url,
-      deploymentId,
-    );
+    const resources = await getDeploymentResources(client, camundaFormConfig.url, deploymentId);
 
     const formSchemaResource = resources.find(
       (i) => i.name === deploymentLocation + RESOURCE_SCHEMA_SUFFIX,
@@ -695,10 +720,7 @@ export class CamundaFormApi {
       try {
         uischemas = parseAndTransformUISchemaRegistryEntries(uischemasJsonText);
       } catch (e) {
-        throw new AppException(
-          AppErrorCode.INVALID_JSONFORMS_UISCHEMAS,
-          e as Error,
-        );
+        throw new AppException(AppErrorCode.INVALID_JSONFORMS_UISCHEMAS, e as Error);
       }
     }
 
@@ -715,6 +737,15 @@ export class CamundaFormApi {
       );
     }
 
-    return { schema, schemaUrl, uischema, i18n, uischemas, uidata };
+    return {
+      schema,
+      schemaUrl,
+      uischema,
+      i18n,
+      uischemas,
+      uidata,
+      config: undefined,
+      data: undefined,
+    };
   }
 }

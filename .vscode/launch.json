@@ -6,7 +6,7 @@
             "request": "launch",
             "cwd": "${workspaceFolder}",
             "console": "internalConsole",
-            "mainClass": "com.github.kchobantonov.camunda.jsonforms.demo.Application",
+            "mainClass": "io.github.kchobantonov.camunda.jsonforms.demo.Application",
             "projectName": "camunda-jsonforms-plugin-demo",
             "env": {
                 "OTEL_EXPORTER_JAEGER_ENDPOINT": "http://localhost:14250",

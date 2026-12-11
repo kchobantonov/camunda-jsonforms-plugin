@@ -3,5 +3,6 @@
     "java.compile.nullAnalysis.mode": "automatic",
     "files.associations": {
         "plyconfig.json": "jsonc"
-    }
+    },
+    "sarif-viewer.connectToGithubCodeScanning": "off"
 }

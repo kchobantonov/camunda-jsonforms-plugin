@@ -21,16 +21,18 @@
       "title": "Additional Feedback (as JSON)",
       "options": {
         "format": "code",
-        "language": "JSON",
-        "vuetify": {
-          "v-monaco-editor": {
-            "options": {
-              "minimap": { "enabled": false }
-            },
-            "height": "200px",
-            "initActions": ["editor.action.formatDocument"]
-          }
-        }
+        "language": "json",
+        "monaco": {
+          "options": {
+            "minimap": {
+              "enabled": false
+            }
+          },
+          "initActions": [
+            "editor.action.formatDocument"
+          ]
+        },
+        "minRows": 8
       }
     },
     {
@@ -41,7 +43,9 @@
         "effect": "ENABLE",
         "condition": {
           "scope": "#/",
-          "schema": { "$ref": "/#" }
+          "schema": {
+            "$ref": "/#"
+          }
         }
       }
     }

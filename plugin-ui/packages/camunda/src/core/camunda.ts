@@ -9,59 +9,70 @@ import {
   type VariableValue,
 } from './types';
 
+const fetchResponse = async (
+  client: RestClient,
+  url: string,
+  errorCode: AppErrorCode,
+  checkStatus = true,
+): Promise<Response> => {
+  const response = await client.fetch(url).catch((e) => {
+    throw new AppException(errorCode, e);
+  });
+  if (checkStatus && !response.ok) {
+    throw new AppException(errorCode, new ResponseException(response));
+  }
+  return response;
+};
+
+const fetchJson = async <T>(
+  client: RestClient,
+  url: string,
+  resourceErrorCode: AppErrorCode,
+  jsonErrorCode: AppErrorCode,
+  checkStatus = true,
+): Promise<T> => {
+  const response = await fetchResponse(client, url, resourceErrorCode, checkStatus);
+  return response.json().catch((e) => {
+    throw new AppException(jsonErrorCode, e);
+  });
+};
+
 export const getTaskFormVariables = async (
   client: RestClient,
   url: string,
   taskId: string,
-  variableNames: string[]
+  variableNames: string[],
 ): Promise<Record<string, VariableValue>> => {
-  const response = await client
-    .fetch(
-      `${url}/task/${encodeURIComponent(
-        taskId
-      )}/form-variables?deserializeValues=false&variableNames=${encodeURIComponent(
-        variableNames.join(',')
-      )}`
-    )
-    .catch((e) => {
-      throw new AppException(AppErrorCode.RETRIEVE_TASK_FORM_VARIABLES, e);
-    });
-
-  return response.json().catch((e) => {
-    throw new AppException(
-      AppErrorCode.INVALID_TASK_FORM_VARIABLES_RESPONSE,
-      e
-    );
-  });
+  return fetchJson(
+    client,
+    `${url}/task/${encodeURIComponent(
+      taskId,
+    )}/form-variables?deserializeValues=false&variableNames=${encodeURIComponent(
+      variableNames.join(','),
+    )}`,
+    AppErrorCode.RETRIEVE_TASK_FORM_VARIABLES,
+    AppErrorCode.INVALID_TASK_FORM_VARIABLES_RESPONSE,
+    false,
+  );
 };
 
 export const getProcessDefinitionFormVariablesById = async (
   client: RestClient,
   url: string,
   processDefinitionId: string,
-  variableNames: string[]
+  variableNames: string[],
 ): Promise<Record<string, VariableValue>> => {
-  const response = await client
-    .fetch(
-      `${url}/process-definition/${encodeURIComponent(
-        processDefinitionId
-      )}/form-variables?deserializeValues=false&variableNames=${encodeURIComponent(
-        variableNames.join(',')
-      )}`
-    )
-    .catch((e) => {
-      throw new AppException(
-        AppErrorCode.RETRIEVE_PROCESS_DEFINITION_FORM_VARIABLES,
-        e
-      );
-    });
-
-  return response.json().catch((e) => {
-    throw new AppException(
-      AppErrorCode.INVALID_PROCESS_DEFINITION_FORM_VARIABLES_RESPONSE,
-      e
-    );
-  });
+  return fetchJson(
+    client,
+    `${url}/process-definition/${encodeURIComponent(
+      processDefinitionId,
+    )}/form-variables?deserializeValues=false&variableNames=${encodeURIComponent(
+      variableNames.join(','),
+    )}`,
+    AppErrorCode.RETRIEVE_PROCESS_DEFINITION_FORM_VARIABLES,
+    AppErrorCode.INVALID_PROCESS_DEFINITION_FORM_VARIABLES_RESPONSE,
+    false,
+  );
 };
 
 export const getProcessDefinitionFormVariablesByKey = async (
@@ -69,60 +80,42 @@ export const getProcessDefinitionFormVariablesByKey = async (
   url: string,
   processDefinitionKey: string,
   variableNames: string[],
-  tenantId?: string
+  tenantId?: string,
 ): Promise<Record<string, VariableValue>> => {
   const fetchUrl =
     tenantId && tenantId.length > 0
       ? `${url}/process-definition/key/${encodeURIComponent(
-          processDefinitionKey
+          processDefinitionKey,
         )}/tenant-id/${encodeURIComponent(
-          tenantId
+          tenantId,
         )}/form-variables?deserializeValues=false&variableNames=${encodeURIComponent(
-          variableNames.join(',')
+          variableNames.join(','),
         )}`
       : `${url}/process-definition/key/${encodeURIComponent(
-          processDefinitionKey
+          processDefinitionKey,
         )}/form-variables?deserializeValues=false&variableNames=${encodeURIComponent(
-          variableNames.join(',')
+          variableNames.join(','),
         )}`;
-  const response = await client.fetch(fetchUrl).catch((e) => {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_PROCESS_DEFINITION_FORM_VARIABLES,
-      e
-    );
-  });
-
-  return response.json().catch((e) => {
-    throw new AppException(
-      AppErrorCode.INVALID_PROCESS_DEFINITION_FORM_VARIABLES_RESPONSE,
-      e
-    );
-  });
+  return fetchJson(
+    client,
+    fetchUrl,
+    AppErrorCode.RETRIEVE_PROCESS_DEFINITION_FORM_VARIABLES,
+    AppErrorCode.INVALID_PROCESS_DEFINITION_FORM_VARIABLES_RESPONSE,
+    false,
+  );
 };
 
 export const getDeploymentResources = async (
   client: RestClient,
   url: string,
-  deploymentId: string
+  deploymentId: string,
 ): Promise<Resource[]> => {
-  const response = await client
-    .fetch(`${url}/deployment/${encodeURIComponent(deploymentId)}/resources`)
-    .catch((e) => {
-      throw new AppException(AppErrorCode.RETRIEVE_DEPLOYMENT_RESOURCES, e);
-    });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_DEPLOYMENT_RESOURCES,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(
-      AppErrorCode.INVALID_DEPLOYMENT_RESOURCES_RESPONSE,
-      e
-    );
-  });
+  return fetchJson(
+    client,
+    `${url}/deployment/${encodeURIComponent(deploymentId)}/resources`,
+    AppErrorCode.RETRIEVE_DEPLOYMENT_RESOURCES,
+    AppErrorCode.INVALID_DEPLOYMENT_RESOURCES_RESPONSE,
+  );
 };
 
 export const getDeploymentResourceJsonData = async (
@@ -131,23 +124,16 @@ export const getDeploymentResourceJsonData = async (
   deploymentId: string,
   resourceId: string,
   resourceErrorCode: AppErrorCode,
-  jsonErrorCode: AppErrorCode
+  jsonErrorCode: AppErrorCode,
 ): Promise<Record<string, any>> => {
-  const response = await client
-    .fetch(
-      `${url}/deployment/${encodeURIComponent(
-        deploymentId
-      )}/resources/${encodeURIComponent(resourceId)}/data`
-    )
-    .catch((e) => {
-      throw new AppException(resourceErrorCode, e);
-    });
-  if (!response.ok) {
-    throw new AppException(resourceErrorCode, new ResponseException(response));
-  }
-  return response.json().catch((e) => {
-    throw new AppException(jsonErrorCode, e);
-  });
+  return fetchJson(
+    client,
+    `${url}/deployment/${encodeURIComponent(
+      deploymentId,
+    )}/resources/${encodeURIComponent(resourceId)}/data`,
+    resourceErrorCode,
+    jsonErrorCode,
+  );
 };
 
 export const getDeploymentResourceTextData = async (
@@ -156,274 +142,152 @@ export const getDeploymentResourceTextData = async (
   deploymentId: string,
   resourceId: string,
   resourceErrorCode: AppErrorCode,
-  jsonErrorCode: AppErrorCode
+  jsonErrorCode: AppErrorCode,
 ): Promise<string> => {
-  const response = await client
-    .fetch(
-      `${url}/deployment/${encodeURIComponent(
-        deploymentId
-      )}/resources/${encodeURIComponent(resourceId)}/data`
-    )
-    .catch((e) => {
-      throw new AppException(resourceErrorCode, e);
-    });
-  if (!response.ok) {
-    throw new AppException(resourceErrorCode, new ResponseException(response));
-  }
+  const response = await fetchResponse(
+    client,
+    `${url}/deployment/${encodeURIComponent(
+      deploymentId,
+    )}/resources/${encodeURIComponent(resourceId)}/data`,
+    resourceErrorCode,
+  );
   return response.text().catch((e) => {
     throw new AppException(jsonErrorCode, e);
   });
 };
 
-export const getTask = async (
-  client: RestClient,
-  url: string,
-  taskId: string
-): Promise<Task> => {
-  const response = await client
-    .fetch(`${url}/task/${encodeURIComponent(taskId)}`)
-    .catch((e) => {
-      throw new AppException(AppErrorCode.RETRIEVE_TASK, e);
-    });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_TASK,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(AppErrorCode.INVALID_TASK_RESPONSE, e);
-  });
+export const getTask = async (client: RestClient, url: string, taskId: string): Promise<Task> => {
+  return fetchJson(
+    client,
+    `${url}/task/${encodeURIComponent(taskId)}`,
+    AppErrorCode.RETRIEVE_TASK,
+    AppErrorCode.INVALID_TASK_RESPONSE,
+  );
 };
 
 export const getTaskForm = async (
   client: RestClient,
   url: string,
-  taskId: string
+  taskId: string,
 ): Promise<TaskForm> => {
-  const response = await client
-    .fetch(`${url}/task/${encodeURIComponent(taskId)}/form`)
-    .catch((e) => {
-      throw new AppException(AppErrorCode.RETRIEVE_TASK_FORM, e);
-    });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_TASK_FORM,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(AppErrorCode.INVALID_TASK_FORM_RESPONSE, e);
-  });
+  return fetchJson(
+    client,
+    `${url}/task/${encodeURIComponent(taskId)}/form`,
+    AppErrorCode.RETRIEVE_TASK_FORM,
+    AppErrorCode.INVALID_TASK_FORM_RESPONSE,
+  );
 };
 
 export const getProcessDefinition = async (
   client: RestClient,
   url: string,
-  processDefinitionId: string
+  processDefinitionId: string,
 ): Promise<ProcessDefinition> => {
-  const response = await client
-    .fetch(
-      `${url}/process-definition/${encodeURIComponent(processDefinitionId)}`
-    )
-    .catch((e) => {
-      throw new AppException(AppErrorCode.RETRIEVE_PROCESS_DEFINITION, e);
-    });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_PROCESS_DEFINITION,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE, e);
-  });
+  return fetchJson(
+    client,
+    `${url}/process-definition/${encodeURIComponent(processDefinitionId)}`,
+    AppErrorCode.RETRIEVE_PROCESS_DEFINITION,
+    AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE,
+  );
 };
 
 export const getProcessDefinitionByKey = async (
   client: RestClient,
   url: string,
   processDefinitionKey: string,
-  tenantId?: string
+  tenantId?: string,
 ): Promise<ProcessDefinition> => {
   const fetchUrl = tenantId
     ? `${url}/process-definition/key/${encodeURIComponent(
-        processDefinitionKey
+        processDefinitionKey,
       )}/tenant-id/${encodeURIComponent(tenantId)}`
-    : `${url}/process-definition/key/${encodeURIComponent(
-        processDefinitionKey
-      )}`;
-  const response = await client.fetch(fetchUrl).catch((e) => {
-    throw new AppException(AppErrorCode.RETRIEVE_PROCESS_DEFINITION, e);
-  });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_PROCESS_DEFINITION,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE, e);
-  });
+    : `${url}/process-definition/key/${encodeURIComponent(processDefinitionKey)}`;
+  return fetchJson(
+    client,
+    fetchUrl,
+    AppErrorCode.RETRIEVE_PROCESS_DEFINITION,
+    AppErrorCode.INVALID_PROCESS_DEFINITION_RESPONSE,
+  );
 };
 
 export const getProcessDefinitionStartFormById = async (
   client: RestClient,
   url: string,
-  processDefinitionId: string
+  processDefinitionId: string,
 ): Promise<TaskForm> => {
-  const response = await client
-    .fetch(
-      `${url}/process-definition/${encodeURIComponent(
-        processDefinitionId
-      )}/startForm`
-    )
-    .catch((e) => {
-      throw new AppException(
-        AppErrorCode.RETRIEVE_PROCESS_DEFINITION_START_FORM,
-        e
-      );
-    });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_PROCESS_DEFINITION_START_FORM,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(
-      AppErrorCode.INVALID_PROCESS_DEFINITION_START_FORM_RESPONSE,
-      e
-    );
-  });
+  return fetchJson(
+    client,
+    `${url}/process-definition/${encodeURIComponent(processDefinitionId)}/startForm`,
+    AppErrorCode.RETRIEVE_PROCESS_DEFINITION_START_FORM,
+    AppErrorCode.INVALID_PROCESS_DEFINITION_START_FORM_RESPONSE,
+  );
 };
 
 export const getProcessDefinitionStartFormByKey = async (
   client: RestClient,
   url: string,
   processDefinitionKey: string,
-  tenantId?: string
+  tenantId?: string,
 ): Promise<TaskForm> => {
   const fetchUrl =
     tenantId && tenantId.length > 0
       ? `${url}/process-definition/key/${encodeURIComponent(
-          processDefinitionKey
+          processDefinitionKey,
         )}/tenant-id/${encodeURIComponent(tenantId)}/startForm`
-      : `${url}/process-definition/key/${encodeURIComponent(
-          processDefinitionKey
-        )}/startForm`;
+      : `${url}/process-definition/key/${encodeURIComponent(processDefinitionKey)}/startForm`;
 
-  const response = await client.fetch(fetchUrl).catch((e) => {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_PROCESS_DEFINITION_START_FORM,
-      e
-    );
-  });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_PROCESS_DEFINITION_START_FORM,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(
-      AppErrorCode.INVALID_PROCESS_DEFINITION_START_FORM_RESPONSE,
-      e
-    );
-  });
+  return fetchJson(
+    client,
+    fetchUrl,
+    AppErrorCode.RETRIEVE_PROCESS_DEFINITION_START_FORM,
+    AppErrorCode.INVALID_PROCESS_DEFINITION_START_FORM_RESPONSE,
+  );
 };
 
 export const getTaskDeployedForm = async (
   client: RestClient,
   url: string,
-  taskId: string
+  taskId: string,
 ): Promise<Record<string, any>> => {
-  const response = await client
-    .fetch(`${url}/task/${encodeURIComponent(taskId)}/deployed-form`)
-    .catch((e) => {
-      throw new AppException(AppErrorCode.RETRIEVE_TASK_DEPLOYED_FORM, e);
-    });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_TASK_DEPLOYED_FORM,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(AppErrorCode.INVALID_TASK_DEPLOYED_FORM_RESPONSE, e);
-  });
+  return fetchJson(
+    client,
+    `${url}/task/${encodeURIComponent(taskId)}/deployed-form`,
+    AppErrorCode.RETRIEVE_TASK_DEPLOYED_FORM,
+    AppErrorCode.INVALID_TASK_DEPLOYED_FORM_RESPONSE,
+  );
 };
 
 export const getProcessDefinitionDeployedStartFormById = async (
   client: RestClient,
   url: string,
-  processDefinitionId: string
+  processDefinitionId: string,
 ): Promise<Record<string, any>> => {
-  const response = await client
-    .fetch(
-      `${url}/process-definition/${encodeURIComponent(
-        processDefinitionId
-      )}/deployed-start-form`
-    )
-    .catch((e) => {
-      throw new AppException(
-        AppErrorCode.RETRIEVE_PROCESS_DEFINITION_DEPLOYED_START_FORM,
-        e
-      );
-    });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_PROCESS_DEFINITION_DEPLOYED_START_FORM,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(
-      AppErrorCode.INVALID_PROCESS_DEFINITION_DEPLOYED_START_FORM_RESPONSE,
-      e
-    );
-  });
+  return fetchJson(
+    client,
+    `${url}/process-definition/${encodeURIComponent(processDefinitionId)}/deployed-start-form`,
+    AppErrorCode.RETRIEVE_PROCESS_DEFINITION_DEPLOYED_START_FORM,
+    AppErrorCode.INVALID_PROCESS_DEFINITION_DEPLOYED_START_FORM_RESPONSE,
+  );
 };
 
 export const getProcessDefinitionDeployedStartFormByKey = async (
   client: RestClient,
   url: string,
   processDefinitionKey: string,
-  tenantId?: string
+  tenantId?: string,
 ): Promise<Record<string, any>> => {
   const fetchUrl = tenantId
-    ? `${url}/process-definition/${encodeURIComponent(
-        processDefinitionKey
+    ? `${url}/process-definition/key/${encodeURIComponent(
+        processDefinitionKey,
       )}/tenant-id/${encodeURIComponent(tenantId)}/deployed-start-form`
-    : `${url}/process-definition/${encodeURIComponent(
-        processDefinitionKey
+    : `${url}/process-definition/key/${encodeURIComponent(
+        processDefinitionKey,
       )}/deployed-start-form`;
 
-  const response = await client.fetch(fetchUrl).catch((e) => {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_PROCESS_DEFINITION_DEPLOYED_START_FORM,
-      e
-    );
-  });
-  if (!response.ok) {
-    throw new AppException(
-      AppErrorCode.RETRIEVE_PROCESS_DEFINITION_DEPLOYED_START_FORM,
-      new ResponseException(response)
-    );
-  }
-
-  return response.json().catch((e) => {
-    throw new AppException(
-      AppErrorCode.INVALID_PROCESS_DEFINITION_DEPLOYED_START_FORM_RESPONSE,
-      e
-    );
-  });
+  return fetchJson(
+    client,
+    fetchUrl,
+    AppErrorCode.RETRIEVE_PROCESS_DEFINITION_DEPLOYED_START_FORM,
+    AppErrorCode.INVALID_PROCESS_DEFINITION_DEPLOYED_START_FORM_RESPONSE,
+  );
 };

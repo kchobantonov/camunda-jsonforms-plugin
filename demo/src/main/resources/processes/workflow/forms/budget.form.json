@@ -1,0 +1,9 @@
+{
+  "resources": {
+    "schema": "budget.schema.json",
+    "uischema": "budget.uischema.json"
+  },
+  "config": {
+    "showUnfocusedDescription": true
+  }
+}

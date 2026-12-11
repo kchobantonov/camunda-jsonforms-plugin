@@ -1,0 +1,15 @@
+{
+  "folders": [
+    { "name": "plugin-ui", "path": "plugin-ui" },
+    { "name": "camunda-jsonforms-plugin", "path": "." }
+  ],
+  "settings": {
+    "terminal.integrated.cwd": "${workspaceFolder:camunda-jsonforms-plugin}",
+    "fallow.configPath": ".fallowrc.json",
+    "java.compile.nullAnalysis.mode": "automatic",
+    "java.configuration.updateBuildConfiguration": "automatic"
+  },
+  "extensions": {
+    "recommendations": ["fallow-rs.fallow-vscode", "svelte.svelte-vscode"]
+  }
+}

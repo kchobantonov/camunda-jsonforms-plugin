@@ -3,7 +3,8 @@
   "elements": [
     {
       "type": "TemplateLayout",
-      "template": "<p>Do you approve this invoice?</p>"
+      "template": "<p>Do you approve this invoice?</p>",
+      "lang": "ractive"
     },
     {
       "type": "HorizontalLayout",
@@ -14,7 +15,8 @@
         },
         {
           "type": "TemplateLayout",
-          "template": "<div><a v-if=\"context.variables?.invoiceDocument?.type === 'File'\" :href=\"context.camundaFormConfig.url + '/task/' + context.camundaFormConfig.taskId + '/variables/invoiceDocument/data'\">{{ context?.variables?.invoiceDocument?.valueInfo?.filename }}</a><span v-else> No invoice provided </span></div> "
+          "template": "{{#if context.variables.invoiceDocument && context.variables.invoiceDocument.type === 'File'}}<a href=\"{{context.camundaFormConfig.url}}/task/{{context.camundaFormConfig.taskId}}/variables/invoiceDocument/data\">{{context.variables.invoiceDocument.valueInfo.filename}}</a>{{else}}<span>No invoice provided</span>{{/if}}",
+          "lang": "ractive"
         }
       ]
     },
@@ -42,17 +44,21 @@
           "action": "camunda:submit",
           "label": "Approve",
           "color": "primary",
-          "variables": {
-            "approved": {
-              "type": "boolean",
-              "value": true
-            }
-          },
           "rule": {
             "effect": "ENABLE",
             "condition": {
               "scope": "#/",
-              "schema": { "$ref": "/#" }
+              "schema": {
+                "$ref": "/#"
+              }
+            }
+          },
+          "params": {
+            "variables": {
+              "approved": {
+                "type": "boolean",
+                "value": true
+              }
             }
           }
         },
@@ -61,10 +67,12 @@
           "action": "camunda:submit-without-data",
           "label": "Decline",
           "color": "red",
-          "variables": {
-            "approved": {
-              "type": "boolean",
-              "value": false
+          "params": {
+            "variables": {
+              "approved": {
+                "type": "boolean",
+                "value": false
+              }
             }
           }
         }

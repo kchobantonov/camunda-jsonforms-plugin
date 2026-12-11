@@ -1,6 +1,53 @@
 # [Camunda](https://camunda.com/) [JSON Forms](https://jsonforms.io/) Plugin
 
-Provides client-side and server-side integration for using Camunda Embedded Forms with JSON Forms using [JSON Forms Vuetify renderers](https://github.com/eclipsesource/jsonforms-vuetify-renderers).
+Provides client-side and server-side integration for using Camunda Embedded Forms with JSON Forms using the current [Svelte JSON Forms shadcn renderers](https://github.com/kchobantonov/jsonforms-svelte).
+
+The UI migration provides a single-form element for Tasklist/Cockpit and a
+workflow element for standalone pages. See [UI development and packaging](plugin-ui/README.md)
+and the [migration specification](docs/form-validation-and-webcomponents-spec.md).
+The Java demo includes `/workflow/`, with four public/secured workflows and live appearance settings.
+
+## Cockpit demo
+
+Start a process from its JSON Forms tab, complete parallel user tasks, and confirm
+the outcome directly in Camunda Cockpit.
+
+[![JSON Forms in Camunda Cockpit: start a process and complete its user tasks](docs/media/jsonforms-cockpit-demo.gif)](docs/media/jsonforms-cockpit-demo.webm)
+
+[Watch the full video (37 seconds)](docs/media/jsonforms-cockpit-demo.webm) ·
+[Run the demo locally](demo/README.md)
+
+## Documentation and subprojects
+
+Start with the server guide when adding JSON Forms to a Camunda application, or
+with the workflow guide when embedding a process UI in a separate website.
+The npm workflow component connects to a server with the Maven integration installed.
+
+| Subproject / guide | What it covers |
+| --- | --- |
+| [Server Maven plugin](plugin/README.md) | Maven installation, `@EnableJsonForms`, form deployment, validation and host configuration |
+| [Workflow web component](plugin-ui/packages/camunda-jsonforms-workflow/README.md) | npm installation, custom tags/defaults, process hosting, appearance panel and authentication integration |
+| [Runnable Java demo](demo/README.md) | Local database, startup, example processes, credentials and live integration checks |
+| [Frontend workspace](plugin-ui/README.md) | Node/pnpm setup, package layout, builds, quality checks and packaging |
+| [TypeScript core](plugin-ui/packages/camunda/README.md) | Private transport, variable mapping and workflow logic shared by the UI components |
+| [Shared Svelte UI](plugin-ui/packages/camunda-jsonforms-ui/README.md) | Private implementation, component properties/events, renderer settings and maintenance |
+| [Tasklist/Cockpit form component](plugin-ui/packages/camunda-jsonforms-form/README.md) | Private form component bundled in the server JAR |
+| [Demo frontend](demo/frontend/README.md) | Application-owned workflow registration, session handling and browser smoke checks |
+| [Release procedure](docs/releasing.md) | Maven Central, npm and Docker setup, publication and recovery |
+| [Quality rules](config/README.md) | Java/POM formatting, explicit imports, API Javadoc, Vite+ and CI checks |
+| [Coverage reports](coverage/README.md) | Backend aggregation and frontend HTML/XML/LCOV report locations |
+| [Docker assembly](docker-camunda-bpm-platform/README.md) | Runtime build scripts and image maintenance; see [image usage](docs/docker.md) for running/configuring containers |
+
+The version examples describe the intended release coordinates. Until those
+versions are published, use the local Maven installation and workflow tarball
+instructions in the respective guides.
+
+For form authors, see [form resources](docs/form-resources.md), the
+[variable mapping reference](#form-variables), [server validation](#server-side-schema-validation),
+[task action validation](docs/task-action-validation.md), and
+[submission auditing](docs/submission-audit.md).
+For maintainers, see [release setup](#releases) and
+[shadcn component maintenance](plugin-ui/packages/camunda-jsonforms-ui/SHADCN.md).
 
 ## Form variables
 
@@ -9,15 +56,15 @@ For example, `properties.firstName: { "type": "string" }` defines a String varia
 `firstName`; the form itself is not a `type: string` schema. Nested properties remain inside
 their parent variable. The client derives the default type:
 
-| JSON Schema type | Camunda variable type |
-| --- | --- |
-| `string` | `String` |
-| `integer` | `Integer` |
-| `number` | `Double` |
-| `boolean` | `Boolean` |
-| `object` or `array` | `Json` (Spin JSON) |
-| `string` with `format: binary` | `File` |
-| `null` | `Null` |
+| JSON Schema type               | Camunda variable type |
+| ------------------------------ | --------------------- |
+| `string`                       | `String`              |
+| `integer`                      | `Integer`             |
+| `number`                       | `Double`              |
+| `boolean`                      | `Boolean`             |
+| `object` or `array`            | `Json` (Spin JSON)    |
+| `string` with `format: binary` | `File`                |
+| `null`                         | `Null`                |
 
 A nullable scalar such as `"type": ["string", "null"]` still maps to `String`.
 Multiple non-null types map to `Json`. Absent, undefined and `readOnly` form properties
@@ -81,13 +128,13 @@ process expressions consume, so coordinate the form change with the process vers
 
 With `x-camunda.type: Object`, the client derives the following names:
 
-| Property schema | Derived `objectTypeName` |
-| --- | --- |
-| Array of strings | `java.util.ArrayList<java.lang.String>` |
-| Array of integers | `java.util.ArrayList<java.lang.Integer>` |
-| Array of numbers | `java.util.ArrayList<java.lang.Double>` |
-| Array of booleans | `java.util.ArrayList<java.lang.Boolean>` |
-| Any of those arrays with `uniqueItems: true` | `java.util.LinkedHashSet<item type>` |
+| Property schema                                                 | Derived `objectTypeName`                              |
+| --------------------------------------------------------------- | ----------------------------------------------------- |
+| Array of strings                                                | `java.util.ArrayList<java.lang.String>`               |
+| Array of integers                                               | `java.util.ArrayList<java.lang.Integer>`              |
+| Array of numbers                                                | `java.util.ArrayList<java.lang.Double>`               |
+| Array of booleans                                               | `java.util.ArrayList<java.lang.Boolean>`              |
+| Any of those arrays with `uniqueItems: true`                    | `java.util.LinkedHashSet<item type>`                  |
 | Object without `properties`, with scalar `additionalProperties` | `java.util.LinkedHashMap<java.lang.String,item type>` |
 
 Supply `valueInfo.objectTypeName` to override the derived name. For example, this keeps an
@@ -148,8 +195,9 @@ serialized automatically; existing serialized Json/Object strings and base64 Fil
 are preserved for compatibility. An undeclared button variable without a type is left for
 the engine to infer.
 
-This mapping applies to `camunda:submit`, `camunda:complete`, `camunda:resolve`, their
-`-without-data` variants, `camunda:error` and `camunda:escalation`. The `-without-data`
+This mapping applies to `camunda:submit`, `camunda:complete`, `camunda:resolve`,
+`camunda:error` and `camunda:escalation`, and their `-without-data` variants.
+All regular actions send form data plus button variables; `-without-data`
 actions send only button variables. If the schema declares `additionalProperties: false`,
 all button variables must also be declared in its `properties` for validation to accept them
 (including `decision` in this example).
@@ -162,9 +210,10 @@ Zero, false and empty strings are preserved. `writeOnly` properties are not load
 
 Null is included in form data when the property's `type`, `enum`, `const`, `oneOf` or
 `anyOf` declaration admits it; otherwise it is omitted. This is a lightweight check, not a
-full schema evaluator for references or intersecting constraints. Backend handling of required
-nullable properties remains a limitation: a submitted Java null is currently treated as an
-absent property during validation.
+full schema evaluator for references or intersecting constraints. The backend preserves submitted
+Java nulls for properties explicitly declaring null through these keywords, `allOf`, or local
+JSON Pointer references. Other Java nulls remain absent for compatibility. The full schema
+validator still enforces intersecting constraints on preserved nulls.
 
 File uploads use base64 data URLs. File variables are currently omitted from form data on read;
 file metadata display and download controls are not implemented by this mapping.
@@ -175,7 +224,8 @@ validation. Schema enforcement on task completion requires the opt-in configurat
 
 ## Server-side schema validation
 
-A user task declares its validator either as an extension property on the task:
+A start event or user task declares its whole-submission validator through an
+extension property inside `bpmn:extensionElements`:
 
 ```xml
 <camunda:properties>
@@ -183,21 +233,10 @@ A user task declares its validator either as an extension property on the task:
 </camunda:properties>
 ```
 
-or, as most BPMNs in practice do, as a constraint on one of its form fields:
-
-```xml
-<camunda:formData>
-  <camunda:formField id="data" type="string">
-    <camunda:validation>
-      <camunda:constraint name="validator" config="${jsonFormsValidator}" />
-    </camunda:validation>
-  </camunda:formField>
-</camunda:formData>
-```
-
-Either way the submission is checked against the form's `*.schema.json`. The two
-declarations are equivalent, and a form needs only one: the validator is handed the whole
-submission, so declaring it on a second field would ask for the identical check twice.
+The submission is checked against the form's schema. Only the
+`jsonFormsValidator` extension property enables JSON Forms validation. The older
+form-field constraint declaration is no longer supported; migrate existing BPMN
+models to the property before redeploying them. No placeholder form field is needed.
 
 ### Completing a task without a form
 
@@ -228,19 +267,159 @@ tell a submitted value from a process variable that was already there, so it cou
 enforce `additionalProperties: false` - the clause that defends a process's own identifiers
 from being rewritten by a completion.
 
+### Preserving the submitted values per task
+
+Set `camunda.jsonforms.submission-audit.enabled=true` to keep each accepted
+submission as native task-local variables under their original names, plus a
+reserved JSON metadata envelope represented by `JsonFormsSubmissionSnapshot`.
+Listeners can read both before completion. Local names shadow process values while
+the task is active; later form submissions still update the process normally.
+Configure the metadata name and exclusions in YAML; transient values are excluded,
+and files retain their native content and metadata in local copies. Auditing also enables the declared
+validator on covered direct task commands. Use history level `audit` for the
+latest snapshot per task or `full` for every revision on the same task.
+See [submission auditing](docs/submission-audit.md) for configuration, listener
+examples, history queries and retention limits. It defaults to disabled.
+
+### Starting a process without submitting its form
+
+Enable the direct-start guard separately:
+
+```properties
+camunda.jsonforms.validate-on-start=true
+```
+
+The start and completion properties default to false; the demo enables both. Without the
+corresponding property, only the `submit-form` route enforces that form's schema.
+The start guard covers starts by key/id and the instantiation builder, including
+variables attached to `startBeforeActivity`, `startAfterActivity`, `startTransition`
+and their local variables. Tenant selection and authorization use Camunda's own
+commands. Validation and the write share a command context. Task completion runs
+its engine authorization checks before invoking the validator. Custom validators
+should remain free of side effects.
+
+### Resolving tasks, reporting BPMN errors and escalating
+
+Enable the task-action guard separately (the demo enables it):
+
+```yaml
+camunda:
+  jsonforms:
+    validate-on-task-actions: true
+```
+
+For user tasks with a declared JSON Forms validator, this guards `resolveTask`,
+`handleBpmnError` and `handleEscalation`, including their native REST endpoints.
+Validation runs after authorization and before variables are stored or task state
+changes. Invalid submissions return HTTP 400 with `validationErrors`.
+
+The default validator uses the same regular form schema for every action. Use an
+ordinary payload discriminator and JSON Schema conditionals when different choices
+need different fields; the UI can bind a dropdown and button SHOW rules to that
+same variable. See [task action validation](docs/task-action-validation.md).
+Tasks without validators retain native behavior. This setting defaults to false
+and is independent of `validate-on-complete`.
+
+These guards do not intercept message/conditional starts, arbitrary variable writes,
+modification or restart APIs. Cockpit administrators can still edit raw variables
+when native engine permissions permit it; there is no trusted-UI bypass of action validation.
+
+Server-side schemas are validated with `com.networknt:json-schema-validator:2.0.8`
+(Jackson 2, compatible with the Spring Boot dependency management in this project).
+Draft 7 is the default; explicit Draft 4, Draft 6, Draft 2019-09 and Draft 2020-12 schemas are also supported.
+Submissions use a write context: `readOnly: true` values are refused and `writeOnly: true`
+values are accepted. False access annotations do not restrict a value. These rules also apply
+inside references, arrays and selected conditional branches. `required` remains independent
+of access annotations, matching the previous validator: a required readOnly property cannot
+be omitted or submitted, so submission schemas should not declare that combination.
+The form service removes writeOnly values recursively when returning task and start form variables,
+including nested objects, arrays, references, pattern properties and conditional branches.
+Redaction applies to serialized and deserialized Spin JSON and JSON Object variables, and
+never changes stored process variables. For alternatives such as `anyOf`, values marked
+writeOnly in any evaluated branch are hidden conservatively, even if that branch fails other
+constraints. Opaque non-JSON Object variables are omitted because they cannot be inspected.
+Redacted deserialized Object values use JSON-shaped maps/lists while retaining the variable's
+serialization metadata. Unchanged values and file metadata retain their original types.
+
+A declared JSON form whose schema is missing, unreadable or malformed fails its
+form-variable read instead of returning unfiltered values. A valid schema with no
+root `properties` exposes no variables. Deployed-form bundles reject unreadable,
+empty or malformed JSON parts, including optional parts that exist but are broken.
+Form keys selecting both `path` and `deployment` are rejected so rendering and
+validation cannot select different sources. The submission policy is configurable: a missing schema logs a warning and
+accepts the submission by default. Set `camunda.jsonforms.require-schema=true` to
+reject it as a server configuration error before writing. Invalid or unreadable
+schema content fails validation regardless of this setting.
+
+Read filtering protects **form-variable routes only**. Raw task/process variables,
+variable-instance and history routes, and variables returned by completion or
+submission remain engine APIs without this redaction. Applications must restrict
+those routes using their own authentication and authorization policy.
+
+Schema errors carry every field failure and an aggregate exception message.
+Wrapped validation failures are found throughout the cause chain and return HTTP
+400; unrelated engine errors keep the engine mapping. A servlet filter supplies
+`Accept-Language` to Jersey/engine validation, restores the prior thread context,
+and uses English when no header is present. Unsupported locales fall back to the
+base English bundle, never the JVM's language. NetworkNT supplies translations
+including German; the plugin adds Bulgarian with a message-key completeness test.
+
+Cockpit and Tasklist use their active `$translate` language for embedded JSON Forms,
+including the application's configured language fallback. English and German are
+bundled, matching Camunda 7.24's shipped webapp locales. Host messages, buttons,
+notifications, accessibility labels and renderer controls have German translations;
+form-authored labels and business messages use the deployed form's own catalogs.
+The `JSON Forms` tab name and engine-provided task names/assignee IDs remain identifiers.
+Language changes update open forms without fetching engine data or discarding drafts.
+Requests send the active locale through `Accept-Language` for server validation.
+
+Catalog keys for the host UI use `camundaForms.*`, for example
+`{"de":{"camundaForms.refresh":"Neu laden"}}`. Form `translations` override
+bundled defaults; Cockpit-wide overrides can be supplied through
+`window.camundaJsonFormsCockpit.translations`. Additional installed webapp locales
+can supply the same keys, with English as the fallback. This integration does not
+change the standalone workflow element or its demo's language behavior.
+
+Standard Draft 7 formats such as `email` are asserted; renderer hints such as `password` and
+`binary` remain accepted. File streams require a `format: binary` property (directly, through
+local JSON Pointer references, or a composition branch). They are represented by an empty
+string during validation, without changing the schema or consuming the stream. This checks
+presence and schema structure, not file content or size; string constraints see the empty
+placeholder. Use separate upload checks for content and size requirements.
+Serialized JSON rejects duplicate keys and trailing content while preserving decimal precision.
+Validation errors retain the JsonForms error shape and JSON Pointer instance paths, including
+AJV `params.missingProperty` and `params.additionalProperty` for property errors; message
+wording and the number/order of errors can differ.
+
+Compiled deployment schemas are cached per validator instance by deployment id and resource
+location, with at most 512 entries. Path schemas are reloaded on each submission so edits take
+effect immediately. Custom schema sources that can change under the same deployment and
+location should override `schemaCacheKey` to return null.
+
+Custom validators extending `DefaultJsonFormsValidator` must update their hook to
+`additionalValidations(com.networknt.schema.Schema schema, com.fasterxml.jackson.databind.node.ObjectNode object)`.
+The Everit `Validator` argument has been removed. The demo's `LoadRequestValidator` shows
+this signature. The hook still runs after successful schema validation. Its compiled schema
+may be shared across submissions and must not be modified.
+
 ## Developers Documentation
 
 ### First time setup
 
-* Install [Java 1.8 or later](https://www.java.com/en/download/help/download_options.html)
-* Install [Maven 3.6](https://maven.apache.org/install.html)
-* Clone this repository
+- Install [Java 17 or later](https://www.java.com/en/download/help/download_options.html)
+- Install [Maven 3.6](https://maven.apache.org/install.html)
+- Clone this repository
 
 ```bash
 git clone https://github.com/kchobantonov/camunda-jsonforms-plugin
 ```
 
 ### Build & Testing
+
+The UI uses the published JSON Forms Svelte `2.0.0` releases. Follow the
+[UI setup](plugin-ui/README.md) for Node and pnpm requirements. Maven and Docker
+builds install the registry dependencies from the committed lockfile; no sibling
+checkout or local renderer preparation is needed.
 
 ```bash
 mvn clean install
@@ -277,38 +456,151 @@ mvn spring-boot:run
 
 ### Docker
 
-**Note**: The docker image is based on camumda-bpm-platform and will not include the demo project, instead the camunda-invoice application that is shipped with camunda-bpm-platform will be modified using the files under [camunda-invoice](./docker-camunda-bpm-platform/camunda-invoice). You can check the JSON Forms schema, uischema, i18n JSON files that are used for camunda-invoice demo under that folder.
+The Dockerfiles build the Camunda 7.24 Community Tomcat runtime from its distribution
+archive using Camunda's upstream image build approach, then add JSON Forms and
+updated versions of its separate invoice demo. No prebuilt Camunda image is needed. They include the current Svelte
+component, Cockpit integration, server validation and optional submission auditing.
+The history and Keycloak variants layer their integrations on the same base.
 
-Also if you get in the camunda cockpit the following error "The context path is either empty or not defined." while opening the task form then shutdown the server and start it again. It looks like there is an issue with camunda when the BPMN is deployed for the first time.
+The build installs the published renderer releases from the lockfile. Run the
+following commands from the repository root. All three variants use the Docker Hub
+repository `kchobantonov/camunda-bpm-platform-jsonforms`, with separate tags:
 
----
+| Variant | Dockerfile | Example tag |
+| --- | --- | --- |
+| JSON Forms | `Dockerfile` | `tomcat-7.24.0-jsonforms-0.0.1` |
+| JSON Forms + history | `Dockerfile-history` | `tomcat-7.24.0-jsonforms-0.0.1-history` |
+| JSON Forms + history + Keycloak | `Dockerfile-history-keycloak` | `tomcat-7.24.0-jsonforms-0.0.1-history-keycloak` |
 
-* With Camunda Platform 7.24.0
+Here `7.24.0` is the Camunda version and `0.0.1` is the integration release
+version, matching the Maven release version. Maven currently uses `0.0.1-SNAPSHOT`;
+for development images, use `0.0.1-SNAPSHOT` in the tag as well, and reserve `0.0.1`
+for the release. For a new integration release on the same Camunda runtime,
+increment only the integration version, for example to `0.0.2`. Keep released
+version tags unchanged for reproducible deployments.
 
-```bash
-git clone https://github.com/kchobantonov/camunda-jsonforms-plugin.git
-docker build -f Dockerfile -t camunda-bpm-platform:7.24.0-jsonforms .
-docker run --rm -p 8080:8080 camunda-bpm-platform:7.24.0-jsonforms
+Build and publish the three images:
+
+```sh
+IMAGE=kchobantonov/camunda-bpm-platform-jsonforms
+TAG=tomcat-7.24.0-jsonforms-0.0.1
+
+docker build -f Dockerfile -t "$IMAGE:$TAG" .
+docker build -f Dockerfile-history -t "$IMAGE:$TAG-history" .
+docker build -f Dockerfile-history-keycloak -t "$IMAGE:$TAG-history-keycloak" .
+
+docker login
+docker push "$IMAGE:$TAG"
+docker push "$IMAGE:$TAG-history"
+docker push "$IMAGE:$TAG-history-keycloak"
 ```
 
-Open <http://localhost:8080/camunda>
+Optionally publish `tomcat-7.24.0` as a moving tag for the latest base JSON Forms
+integration on that Camunda version:
 
----
-
-* With Camunda Platform 7.24.0 and [Minimal "history plugins" for Camunda Cockpit](https://github.com/kchobantonov/camunda-cockpit-plugins) plugin clone of [Minimal "history plugins" for Camunda Cockpit](https://github.com/datakurre/camunda-cockpit-plugins) plugin
-
-```bash
-git clone https://github.com/kchobantonov/camunda-jsonforms-plugin.git
-docker build -f Dockerfile-history -t camunda-bpm-platform:7.24.0-jsonforms-history .
-docker run --rm -p 8080:8080 camunda-bpm-platform:7.24.0-jsonforms-history
+```sh
+docker tag "$IMAGE:$TAG" "$IMAGE:tomcat-7.24.0"
+docker push "$IMAGE:tomcat-7.24.0"
 ```
 
-Open <http://localhost:8080/camunda>
+Run the base image (append `-history` to the tag for the history variant):
 
----
+```sh
+docker run --rm -p 8080:8080 "$IMAGE:$TAG"
+```
+
+#### Configure an external Keycloak instance
+
+The Keycloak variant reads its connection settings at runtime, so the same image
+can connect to different Keycloak instances without rebuilding. Create a local
+`keycloak.env` file with your realm and client settings:
+
+```dotenv
+KEYCLOAK_ISSUER_URL=https://identity.example.com/realms/myrealm
+KEYCLOAK_ADMIN_URL=https://identity.example.com/admin/realms/myrealm
+KEYCLOAK_CLIENT_ID=camunda-identity-service
+KEYCLOAK_CLIENT_SECRET=replace-with-your-client-secret
+KEYCLOAK_ADMINISTRATOR_GROUP_NAME=camunda-admin
+```
+
+The URLs, client ID and client secret are required. The administrator group defaults
+to `camunda-admin`. Keep the environment file out of version control and the image.
+Configure the client, realm users/groups and authorizations on your Keycloak server.
+
+```sh
+docker run --rm -p 8080:8080 \
+  --env-file /path/to/keycloak.env \
+  "$IMAGE:$TAG-history-keycloak"
+```
+
+This variant provides Keycloak identity-provider integration for Camunda users and
+groups. Browser-based SSO/OIDC login requires additional configuration and implementation.
+
+Open <http://localhost:8080/camunda>. These images retain the standalone Tomcat
+runtime; they do not include the Spring Boot demo. See [Docker configuration](docs/docker.md)
+for image variants, native engine settings, authentication, renderer inputs and
+Keycloak credentials supplied at runtime.
+
+### Releases
+
+Follow the [Maven, npm and Docker release procedure](docs/releasing.md) for registry
+setup, release-version preparation, verification, tagging, publishing, first npm
+bootstrap, partial-release recovery and the next SNAPSHOT cycle.
+
+One Git tag coordinates the integration version across Maven Central, the public
+workflow npm package, and all three Docker variants. The Camunda runtime version
+is independent. The demo and coverage Maven modules and internal UI npm packages
+are not published. See [workflow usage](plugin-ui/packages/camunda-jsonforms-workflow/README.md)
+for the standalone component's installation and registration API.
+
+### Code quality and coverage
+
+Use `mvn spotless:apply` to format Java sources/imports and reactor POMs. Run
+`mvn spotless:check checkstyle:check` for a quick source/API check. Vite+ remains
+the frontend formatter; `pnpm --dir plugin-ui format` repairs its formatting.
+
+`mvn clean verify` enforces the formatting/import/Javadoc rules, runs tests with
+JaCoCo and Vitest V8 coverage, and generates API documentation. GitHub CI uploads
+the resulting reports. See [quality rules and commands](config/README.md) and
+[coverage report locations](coverage/README.md).
 
 ### Continuous Integration
 
 The Camunda JSONForms Plugin project is built and tested via Github actions on Linux.
 
 Current status: ![Build status](https://github.com/kchobantonov/camunda-jsonforms-plugin/actions/workflows/maven.yml/badge.svg?branch=master)
+
+Open [camunda-jsonforms.code-workspace](camunda-jsonforms.code-workspace) in VS Code to put the UI workspace first for Fallow analysis.
+
+## Form definitions and workflow hosts
+
+A form key can explicitly select an editor-compatible `.form.json` definition;
+keys selecting a stem retain the existing sibling-file convention. See
+[form resource definitions](docs/form-resources.md) for inline/referenced parts,
+server validation, fallback loading and model configuration.
+
+The `/workflow/` demo offers four process choices: `public-parallel-review` and
+`parallel-review` have JSON Forms start forms; their `-task-first` variants start
+without a form and then reach form tasks. Public choices work anonymously;
+secured choices show a login page using the same Camunda session as Tasklist and
+Cockpit. All four split into Review request and Approve budget before joining at
+Confirm outcome. Task priorities keep Review ahead of Budget. The public examples
+use `.form.json` definitions; the secured examples use legacy form stems.
+
+The sidebar's `<camunda-jsonforms-appearance>` settings panel changes presentation
+live without engine requests or lost drafts. It includes presets, colours,
+fonts, radius, density, language, error visibility, custom CSS and embed markup.
+Informational workflow notices can be dismissed.
+
+Anonymous `/engine-rest` requests run as the restricted `workflow-guest` identity,
+not an empty engine authentication. Only the two public processes receive guest
+permissions. Direct anonymous starts are limited to the public task-first
+definition; start-form processes continue to use validated form submission. Supplied credentials must verify and cannot fall back to the guest;
+the native authentication filter clears the identity after each request. These
+permissions are demo application policy, not part of the plugin. Public-demo
+history access is used only to verify completion, never to populate form fields.
+
+See the [web-component API](plugin-ui/packages/camunda-jsonforms-ui/README.md)
+for every attribute/property, transport events, host configuration and Cockpit
+defaults. The implementation remains Svelte/shadcn; React/Ant Design widgets,
+theme tokens and business-specific controls are not copied into this project.

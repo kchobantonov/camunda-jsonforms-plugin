@@ -1,0 +1,9 @@
+{
+  "resources": {
+    "schema": "start.schema.json",
+    "uischema": "start.uischema.json"
+  },
+  "config": {
+    "showUnfocusedDescription": true
+  }
+}

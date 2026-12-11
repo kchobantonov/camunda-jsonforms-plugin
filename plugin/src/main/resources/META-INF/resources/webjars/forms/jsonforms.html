@@ -1,238 +1,72 @@
-<form role="form" id="task-form-camunda-json-forms">
-
-  <camunda-json-forms id="camunda-json-forms">
-  </camunda-json-forms>
-
+<form role="form" id="task-form-camunda-jsonforms-form">
+  <camunda-jsonforms-form id="camunda-jsonforms-form" mode="light"></camunda-jsonforms-form>
   <script cam-script type="text/form-script">
-
-    function getParameterByName(name, url) {
-      if (!url) return null;
-
-      let parts = url.split("?");
-      if (parts.length > 1) {
-        const params = new URLSearchParams("?" + parts[1]);
-
-        return params.get(name);
-      }
-
-      return null;
-    }
-
-    function isStartForm(camForm) {
-      return camForm.taskId == null;
-    }
-
-    function hideStartFormStartButton() {
-      let element = document.querySelector(
-        "button[ng-click='startProcessInstance()']"
-      );
-      if (element) {
-        element.classList.add("ng-hide");
-      }
-    }
-
-    function hideUserTaskFormCompleteButton() {
-      let elements = document.getElementsByClassName("form-actions");
-      if (elements) {
-        for (const element of elements) {
-          element.classList.add("ng-hide");
-        }
-      }
-    }
-
-    function showNotification(type, duration, status, message) {
-      inject([
-        "Notifications",
-        function (Notifications) {
-          Notifications.addMessage({
-            type: type,
-            duration: duration,
-            status: status,
-            message: message,
-          });
-        },
-      ]);
-    }
-
-    const config = {
-      restrict: true,
-      trim: false,
-      showUnfocusedDescription: false,
-      hideRequiredAsterisk: true,
-      enableFilterErrorsBeforeTouch: false
-    };
-    const preset = { 
-      blueprint: "md1",
-      theme: { dark: false } 
-    };
-    const fontFamily = getComputedStyle(document.body).fontFamily;
-    const style = ":host { --v-body-font-family: " + fontFamily + "; font-family: var(--v-body-font-family); }";
-
-    const onChange = (event) => {
-      let [data] = event.detail;
-      let debug =
-        getParameterByName("debug", camForm.options.formUrl) === "true";
-      if (debug) {
-        console.log("Form state changed:" + JSON.stringify(data));
-      }
-    };
-
-    const changeLang = (event /*: ActionEvent*/) => {
-      if (event.context.appStore) {
-        // demo app
-        event.context.appStore.jsonforms.locale = event.params.lang;
-      } else if (event.$el.getRootNode() instanceof ShadowRoot) {
-        // web component
-        const form = event.$el.getRootNode() /*as ShadowRoot*/.host;
-        if (form) {
-          form.setAttribute('locale', event.params.lang);
-        }
-      }
-    };
-
-    const toggleDarkMode = (event) => {
-      event.context.vuetify.dark = !event.context.vuetify.dark;
-    };
-
-    const onHandleAction = (
-      customEvent /*: ActionEvent | CustomEvent */,
-    ) => {
-      // if the event is sent via webcomponent then it will be of type CustomEvent otherwise it will be ActionEvent
-      const event =
-        customEvent instanceof CustomEvent ? customEvent.detail[0] : customEvent;
-
-      if (event.action === 'changeLang') {
-        event.callback = changeLang;
-      } else if (event.action === 'toggleDarkMode') {
-        event.callback = toggleDarkMode;
-      }
-    };
-
-    const onLoadRequest = (event) => {
-      let [requestInfo, requestInit] = event.detail;
-      // no need to setup xsrf for loading
-    };
-    const onLoadResponse = (event) => {
-      let [response] = event.detail;
-    };
-    const onLoadError = (event) => {
-      let [error] = event.detail;
-
-      if (
-        error.name === "AppException" &&
-        (error.code === "RETRIEVE_TASK_DEPLOYED_FORM" ||
-          error.code === "INVALID_TASK_DEPLOYED_FORM_RESPONSE" ||
-          error.code === "RETRIEVE_PROCESS_DEFINITION_DEPLOYED_START_FORM" ||
-          error.code ===
-            "INVALID_PROCESS_DEFINITION_DEPLOYED_START_FORM_RESPONSE")
-      ) {
-        // ignore loading from deployed forms - most likely JsonFormsFormServicePlugin was not installed - just log the error in the console
-        return;
-      }
-      if (
-        error.name === "ResponseException" &&
-        (error.response.request.url.endsWith("/deployed-start-form") ||
-          error.response.request.url.endsWith("/deployed-form"))
-      ) {
-        // ignore loading from deployed forms - most likely JsonFormsFormServicePlugin was not installed - just log the error in the console
-        return;
-      }
-      showNotification("error", null, "Load Error", `${error}`);
-    };
-
-    const onSubmitRequest = (event) => {
-      let [requestInfo, requestInit] = event.detail;
-
-      inject([
-        "$http",
-        function ($http) {
-          const xsrfHeaderName = $http.defaults.xsrfHeaderName;
-          const xsrfCookieName = $http.defaults.xsrfCookieName;
-          let cookieValue = undefined;
-          if (xsrfCookieName) {
-            cookieValue = document.cookie
-              .split("; ")
-              .find((row) => row.startsWith(xsrfCookieName + "="))
-              .split("=")[1];
-          }
-
-          if (cookieValue && xsrfHeaderName) {
-            requestInit.headers[xsrfHeaderName] = cookieValue;
-          }
-        },
-      ]);
-    };
-    const onSubmitResponse = (event) => {
-      let [response] = event.detail;
-      if (response.status >= 200 && response.status < 300) {
-        if (camForm.taskId) {
-          angular.element(".task-card").scope().dismissTask();
-        } else {
-          angular.element(".modal-dialog").scope().$parent.$dismiss();
-        }
-      }
-    };
-    const onSubmitError = (event) => {
-      let [error] = event.detail;
-      if (error.name === "AppException" && error.response) {
-        let response = error.response;
-        if (response.status == 401) {
-          showNotification(
-            "error",
-            null,
-            "Submit Error",
-            `You are not authenticated`
-          );
-          return;
-        } else if (response.status == 403) {
-          showNotification(
-            "error",
-            null,
-            "Submit Error",
-            `You are not authorized`
-          );
-          return;
-        }
-      }
-      showNotification("error", null, "Submit Error", `${error}`);
-    };
-
-    camForm.on("form-loaded", function () {
+    camForm.on('form-loaded', function () {
       $scope.options.hideCompleteButton = true;
-
-      isStartForm(camForm)
-        ? hideStartFormStartButton()
-        : hideUserTaskFormCompleteButton();
-
-      inject([
-        "Uri",
-        function (Uri) {
-          let camundaUrl = Uri.appUri("engine://engine/:engine");
-
-          let locale = navigator.language || "en";
-          let form = document.getElementById("camunda-json-forms");
-
-          form.url = camundaUrl;
-          form.processDefinitionId = camForm.processDefinitionId;
-          form.taskId = camForm.taskId;
-          form.dark = 'false';
-          form.locale = locale;
-
-          form.customStyle = style;
-          form.config = config;
-          form.vuetifyOptions = preset;
-
-          form.addEventListener("change", onChange);
-          form.addEventListener('handle-action', onHandleAction);
-
-          form.addEventListener("load-request", onLoadRequest);
-          form.addEventListener("load-response", onLoadResponse);
-          form.addEventListener("load-error", onLoadError);
-          form.addEventListener("submit-request", onSubmitRequest);
-          form.addEventListener("submit-response", onSubmitResponse);
-          form.addEventListener("submit-error", onSubmitError);
-        },
-      ]);
+      if (camForm.taskId) {
+        Array.from(document.getElementsByClassName('form-actions')).forEach(function (el) { el.classList.add('ng-hide'); });
+      } else {
+        var start = document.querySelector("button[ng-click='startProcessInstance()']");
+        if (start) start.classList.add('ng-hide');
+      }
+      inject(['Uri', '$http', '$translate', function (Uri, $http, $translate) {
+        customElements.whenDefined('camunda-jsonforms-form').then(async function () {
+          var form = document.getElementById('camunda-jsonforms-form');
+          if (!form || !form.isConnected) return;
+          form.interceptors = [{ request: function (input, init) {
+            var headers = new Headers(init && init.headers);
+            var cookieName = $http.defaults.xsrfCookieName;
+            var headerName = $http.defaults.xsrfHeaderName;
+            var cookie = cookieName && document.cookie.split(';').map(function (value) { return value.trim(); }).find(function (value) { return value.startsWith(cookieName + '='); });
+            if (cookie && headerName) headers.set(headerName, decodeURIComponent(cookie.slice(cookie.indexOf('=') + 1)));
+            return [input, Object.assign({}, init, {headers:headers})];
+          }}];
+          form.addEventListener('handle-action', function (event) {
+            var action = event.detail[0];
+            if (action.action === 'changeLang') action.callback = function () { form.locale = action.params.lang; };
+            if (action.action === 'toggleDarkMode') action.callback = function () { form.mode = form.mode === 'dark' ? 'light' : 'dark'; };
+          });
+          form.addEventListener('submission-accepted', async function (event) {
+            if (event.detail.stale || !form.isConnected) return;
+            if (!['camunda:submit','camunda:submit-without-data','camunda:complete','camunda:complete-without-data'].includes(event.detail.action)) {
+              try {
+                var task = await fetch(form.url + '/task/' + encodeURIComponent(camForm.taskId), {credentials:'same-origin',headers:{Accept:'application/json'}});
+                if (!form.isConnected || form.taskId !== camForm.taskId) return;
+                if (task.status === 404) angular.element('.task-card').scope().dismissTask();
+                else form.refresh();
+              } catch (error) { if (form.isConnected) form.refresh(); }
+              return;
+            }
+            if (camForm.taskId) angular.element('.task-card').scope().dismissTask();
+            else angular.element('.modal-dialog').scope().$parent.$dismiss();
+          });
+          form.url = Uri.appUri('engine://engine/:engine');
+          function updateLocale() {
+            if(form.isConnected) form.locale = ($translate && $translate.use()) || document.documentElement.lang || navigator.language || 'en';
+          }
+          updateLocale();
+          if($scope.$on) {
+            var stopLocale = $scope.$on('$translateChangeSuccess', updateLocale);
+            $scope.$on('$destroy', function () { stopLocale(); });
+          }
+          form.mode = 'light';
+          form.customStyle = ':host { font-family: ' + getComputedStyle(document.body).fontFamily + '; }';
+          // Deployed demo templates are trusted application content; generic elements stay opt-in.
+          var moduleScript = Array.from(document.scripts).find(function (script) { return script.src.endsWith('/camunda-jsonforms-form.js'); });
+          var configUrl = moduleScript ? new URL('./config.json', moduleScript.src) : new URL('../scripts/jsonforms/config.json', location.href);
+          var response = await fetch(configUrl, {credentials:'same-origin', cache:'no-store'});
+          if (!response.ok && response.status !== 404) throw Object.assign(new Error('JSON Forms'), {messageKey:'configurationFailed', status:response.status});
+          var settings = response.ok ? await response.json() : {};
+          function merge(base, value) {
+            if (!value || typeof value !== 'object' || Array.isArray(value)) return value === undefined ? base : value;
+            return Object.fromEntries(Array.from(new Set(Object.keys(base || {}).concat(Object.keys(value)))).filter(function (key) { return !['__proto__','prototype','constructor'].includes(key); }).map(function (key) { return [key, merge(base && base[key], value[key])]; }));
+          }
+          form.config = merge({ restrict:true, trim:false, showUnfocusedDescription:false, enableFilterErrorsBeforeTouch:true, filterErrorKeywordsBeforeTouch:['required'], jsonformsExtended:{security:{allowScriptEvaluation:true}} }, settings);
+          // Bind only after listeners and interceptors are installed.
+          if (camForm.taskId) form.taskId = camForm.taskId;
+          else form.processDefinitionId = camForm.processDefinitionId;
+        }).catch(function (error) { var target = document.getElementById('task-form-camunda-jsonforms-form'); if (target) { var message=document.createElement('p');message.setAttribute('role','alert');var form=document.getElementById('camunda-jsonforms-form');message.textContent=form && form.translateHost ? form.translateHost(error.messageKey || 'loadFailed', {status:error.status || '—'}) : 'JSON Forms';console.error(error);target.append(message); } });
+      }]);
     });
   </script>
 </form>

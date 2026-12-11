@@ -1,24 +1,56 @@
-# This workflow will build a Java project with Maven
-# For more information see: https://help.github.com/actions/language-and-framework-guides/building-and-testing-java-with-maven
-
-name: Java CI with Maven
+name: Java and Svelte CI
 
 on:
+  workflow_dispatch:
   push:
-    branches: [ master ]
+    branches: [master]
   pull_request:
-    branches: [ master ]
+    branches: [master]
+
+permissions:
+  contents: read
 
 jobs:
   build:
-
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v2
-    - name: Set up JDK 17
-      uses: actions/setup-java@v1
-      with:
-        java-version: 17
-    - name: Build with Maven
-      run: mvn -B package --file pom.xml
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+          package_json_file: plugin-ui/package.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - name: Install browser system libraries
+        run: |
+          pnpm --dir plugin-ui install --frozen-lockfile
+          pnpm --dir plugin-ui --filter camunda-jsonforms-ui exec playwright install-deps chromium
+      - name: Build and verify everything
+        run: mvn -B clean verify --file pom.xml
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          include-hidden-files: true
+          path: |
+            **/target/surefire-reports/**
+            plugin-ui/packages/camunda-jsonforms-ui/.vitest/attachments/**
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-and-api-reports
+          if-no-files-found: warn
+          path: |
+            coverage/target/site/jacoco-aggregate/**
+            plugin/target/site/jacoco/**
+            demo/target/site/jacoco/**
+            plugin-ui/packages/*/coverage/**
+            plugin/target/reports/apidocs/**
+            plugin/target/checkstyle-result.xml
+            demo/target/checkstyle-result.xml

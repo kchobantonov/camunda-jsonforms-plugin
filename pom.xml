@@ -1,12 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.github.kchobantonov</groupId>
+  <groupId>io.github.kchobantonov</groupId>
   <artifactId>camunda-jsonforms-plugin-parent</artifactId>
   <version>0.0.1-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>Camunda JsonForms Plugin Parent</name>
 
+  <description>JSON Forms integration for Camunda 7, with Svelte web components and server-side validation.</description>
+  <url>https://github.com/kchobantonov/camunda-jsonforms-plugin</url>
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>kchobantonov</id>
+      <name>Krasimir Chobantonov</name>
+      <url>https://github.com/kchobantonov</url>
+    </developer>
+  </developers>
+
+  <modules>
+    <module>plugin-ui</module>
+    <module>plugin</module>
+    <module>demo</module>
+    <module>coverage</module>
+  </modules>
+  <scm>
+    <connection>scm:git:https://github.com/kchobantonov/camunda-jsonforms-plugin.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/kchobantonov/camunda-jsonforms-plugin.git</developerConnection>
+    <tag>HEAD</tag>
+    <url>https://github.com/kchobantonov/camunda-jsonforms-plugin</url>
+  </scm>
+
   <properties>
+    <skipBrowserTests>false</skipBrowserTests>
+    <central.skipUpload>false</central.skipUpload>
+    <central.ignorePublishedComponents>true</central.ignorePublishedComponents>
     <camunda.platform.version>7.24.0</camunda.platform.version>
     <spring.boot.version>3.4.5</spring.boot.version>
 
@@ -15,10 +49,10 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <failOnMissingWebXml>false</failOnMissingWebXml>
 
-    <node.version>v18.19.0</node.version>
-    <pnpm.version>10.10.0</pnpm.version>
+    <node.version>v22.22.0</node.version>
+    <pnpm.version>10.28.2</pnpm.version>
     <frontend.working.directory>../plugin-ui</frontend.working.directory>
-    <frontend.camunda.build.path>${frontend.working.directory}/packages/camunda-webcomponent/dist</frontend.camunda.build.path>
+    <frontend.camunda.build.path>${frontend.working.directory}/packages/camunda-jsonforms-form/dist</frontend.camunda.build.path>
     <frontend.target.path>META-INF/resources/webjars/camunda/app/tasklist</frontend.target.path>
     <frontend-maven-plugin.version>1.15.1</frontend-maven-plugin.version>
   </properties>
@@ -36,15 +70,206 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-dependencies</artifactId>
         <version>${spring.boot.version}</version>
-        <scope>import</scope>
         <type>pom</type>
+        <scope>import</scope>
       </dependency>
     </dependencies>
   </dependencyManagement>
-
-  <modules>
-    <module>plugin-ui</module>
-    <module>plugin</module>
-    <module>demo</module>
-  </modules>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>3.12.0</version>
+        <configuration>
+          <java>
+            <includes>
+              <include>src/main/java/**/*.java</include>
+              <include>src/test/java/**/*.java</include>
+              <include>docker-camunda-bpm-platform/camunda-invoice/java/**/*.java</include>
+            </includes>
+            <forbidWildcardImports/>
+            <shortenFullyQualifiedTypes/>
+            <removeUnusedImports/>
+            <googleJavaFormat>
+              <version>1.24.0</version>
+              <style>AOSP</style>
+              <formatJavadoc>true</formatJavadoc>
+            </googleJavaFormat>
+          </java>
+          <pom>
+            <sortPom>
+              <lineSeparator>\n</lineSeparator>
+              <nrOfIndentSpace>2</nrOfIndentSpace>
+              <keepBlankLines>true</keepBlankLines>
+              <sortModules>false</sortModules>
+              <sortExecutions>false</sortExecutions>
+              <expandEmptyElements>false</expandEmptyElements>
+            </sortPom>
+          </pom>
+        </configuration>
+        <executions>
+          <execution>
+            <id>format-check</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+        <version>3.6.0</version>
+        <configuration>
+          <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle.xml</configLocation>
+          <sourceDirectories>
+            <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
+            <sourceDirectory>${project.basedir}/docker-camunda-bpm-platform/camunda-invoice/java</sourceDirectory>
+          </sourceDirectories>
+          <propertyExpansion>checkstyle.suppressions.file=${maven.multiModuleProjectDirectory}/config/checkstyle-suppressions.xml</propertyExpansion>
+          <includeTestSourceDirectory>true</includeTestSourceDirectory>
+          <includeResources>false</includeResources>
+          <includeTestResources>false</includeTestResources>
+          <consoleOutput>true</consoleOutput>
+          <failOnViolation>true</failOnViolation>
+        </configuration>
+        <dependencies>
+          <dependency>
+            <groupId>com.puppycrawl.tools</groupId>
+            <artifactId>checkstyle</artifactId>
+            <version>10.21.4</version>
+          </dependency>
+        </dependencies>
+        <executions>
+          <execution>
+            <id>java-api-check</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>3.11.2</version>
+        <configuration>
+          <doclint>all,-missing</doclint>
+          <detectOfflineLinks>false</detectOfflineLinks>
+          <failOnError>true</failOnError>
+        </configuration>
+        <executions>
+          <execution>
+            <id>javadoc</id>
+            <goals>
+              <goal>jar</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.16</version>
+        <executions>
+          <execution>
+            <id>coverage-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+            <configuration>
+              <includes>
+                <include>io.github.kchobantonov.*</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>coverage-report</id>
+            <goals>
+              <goal>report</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+  <profiles>
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-enforcer-plugin</artifactId>
+            <version>3.5.0</version>
+            <executions>
+              <execution>
+                <id>release-version</id>
+                <goals>
+                  <goal>enforce</goal>
+                </goals>
+                <configuration>
+                  <rules>
+                    <requireReleaseVersion/>
+                  </rules>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>3.3.1</version>
+            <executions>
+              <execution>
+                <id>sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <configuration>
+              <bestPractices>true</bestPractices>
+            </configuration>
+            <executions>
+              <execution>
+                <id>sign</id>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+                <phase>verify</phase>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>true</autoPublish>
+              <waitUntil>published</waitUntil>
+              <skipUpload>${central.skipUpload}</skipUpload>
+              <ignorePublishedComponents>${central.ignorePublishedComponents}</ignorePublishedComponents>
+              <excludeArtifacts>
+                <excludeArtifact>camunda-jsonforms-plugin-demo</excludeArtifact>
+                <excludeArtifact>camunda-jsonforms-coverage</excludeArtifact>
+              </excludeArtifacts>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

@@ -14,17 +14,13 @@
     </bpmn:startEvent>
     <bpmn:sequenceFlow id="ToDecide" sourceRef="Start" targetRef="Decide" />
 
-    <!-- the validator the way every BPMN in practice declares it: a form field constraint -->
+    <!-- Whole-submission validation is declared on the task. -->
     <bpmn:userTask id="Decide" name="Decide"
                    camunda:formKey="embedded:app:webjars/forms/jsonforms.html?deployment=forms/Decision">
       <bpmn:extensionElements>
-        <camunda:formData>
-          <camunda:formField id="decisionForm" type="string">
-            <camunda:validation>
-              <camunda:constraint name="validator" config="${jsonFormsValidator}" />
-            </camunda:validation>
-          </camunda:formField>
-        </camunda:formData>
+        <camunda:properties>
+          <camunda:property name="jsonFormsValidator" value="${jsonFormsValidator}" />
+        </camunda:properties>
       </bpmn:extensionElements>
       <bpmn:incoming>ToDecide</bpmn:incoming>
       <bpmn:outgoing>ToEnd</bpmn:outgoing>

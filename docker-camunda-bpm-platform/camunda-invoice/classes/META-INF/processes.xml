@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process-application xmlns="http://www.camunda.org/schema/1.0/ProcessApplication">
+  <process-archive name="invoice-v1">
+    <process-engine>default</process-engine>
+    <resource>invoice.v1.bpmn</resource>
+    <resource>reviewInvoice.bpmn</resource>
+    <resource>invoiceBusinessDecisions.dmn</resource>
+    <resource>forms/approve-invoice.schema.json</resource>
+    <resource>forms/approve-invoice.uischema.json</resource>
+    <resource>forms/assign-reviewer.schema.json</resource>
+    <resource>forms/assign-reviewer.uischema.json</resource>
+    <resource>forms/prepare-bank-transfer.schema.json</resource>
+    <resource>forms/prepare-bank-transfer.uischema.json</resource>
+    <resource>forms/review-invoice.schema.json</resource>
+    <resource>forms/review-invoice.uischema.json</resource>
+    <resource>forms/start-form.i18n.json</resource>
+    <resource>forms/start-form.schema.json</resource>
+    <resource>forms/start-form.uischema.json</resource>
+    <properties>
+      <property name="isDeleteUponUndeploy">false</property>
+      <property name="isScanForProcessDefinitions">false</property>
+      <property name="isDeployChangedOnly">false</property>
+    </properties>
+  </process-archive>
+  <process-archive name="invoice-v2">
+    <process-engine>default</process-engine>
+    <resource>invoice.v2.bpmn</resource>
+    <resource>reviewInvoice.bpmn</resource>
+    <resource>invoiceBusinessDecisions.dmn</resource>
+    <resource>forms/approve-invoice.schema.json</resource>
+    <resource>forms/approve-invoice.uischema.json</resource>
+    <resource>forms/assign-reviewer.schema.json</resource>
+    <resource>forms/assign-reviewer.uischema.json</resource>
+    <resource>forms/prepare-bank-transfer.schema.json</resource>
+    <resource>forms/prepare-bank-transfer.uischema.json</resource>
+    <resource>forms/review-invoice.schema.json</resource>
+    <resource>forms/review-invoice.uischema.json</resource>
+    <resource>forms/start-form.i18n.json</resource>
+    <resource>forms/start-form.schema.json</resource>
+    <resource>forms/start-form.uischema.json</resource>
+    <properties>
+      <property name="isDeleteUponUndeploy">false</property>
+      <property name="isScanForProcessDefinitions">false</property>
+      <property name="isDeployChangedOnly">false</property>
+    </properties>
+  </process-archive>
+</process-application>
