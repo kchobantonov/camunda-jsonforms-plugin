@@ -1,8 +1,4 @@
-import type { FormContext } from '@chobantonov/jsonforms-vuetify-renderers';
-import type { JsonFormsUISchemaRegistryEntry } from '@jsonforms/core';
-import type { JsonFormsChangeEvent } from '@jsonforms/vue';
-import type { ErrorObject } from 'ajv';
-import type { InjectionKey, MaybeRefOrGetter, SetupContext } from 'vue';
+import type { JsonSchema, UISchemaElement, JsonFormsUISchemaRegistryEntry } from '@jsonforms/core';
 
 export interface BaseCamundaFormConfig {
   url: string;
@@ -11,13 +7,11 @@ export interface CamundaFormTaskIdConfig extends BaseCamundaFormConfig {
   taskId: string;
 }
 
-export interface CamundaFormProcessDefinitionIdConfig
-  extends BaseCamundaFormConfig {
+export interface CamundaFormProcessDefinitionIdConfig extends BaseCamundaFormConfig {
   processDefinitionId: string;
 }
 
-export interface CamundaFormProcessDefinitionKeyConfig
-  extends BaseCamundaFormConfig {
+export interface CamundaFormProcessDefinitionKeyConfig extends BaseCamundaFormConfig {
   processDefinitionKey: string;
   tenantId?: string;
 }
@@ -36,19 +30,37 @@ export interface Task {
   formKey?: string;
   processDefinitionId?: string;
   tenantId?: string;
+  suspended?: boolean;
+  name?: string;
+  taskDefinitionKey?: string;
+  priority?: number;
+  created?: string;
 }
 
 export interface ProcessDefinition {
   id: string;
   deploymentId?: string;
+  suspended?: boolean;
+  key?: string;
+  tenantId?: string;
 }
 
-export interface CamundaFormContext extends FormContext {
+export interface CamundaFormContext {
+  schema: JsonSchema;
+  schemaUrl?: string;
+  uischema?: UISchemaElement;
+  data: Record<string, any>;
+  uidata?: Record<string, any>;
+  config?: Record<string, any>;
+  readonly?: boolean;
   camundaFormConfig: CamundaFormConfig;
-  taskForm?: MaybeRefOrGetter<TaskForm>;
-  variables: MaybeRefOrGetter<Record<string, VariableValue>>;
-  translations: MaybeRefOrGetter<Record<string, any>>;
-  uischemas?: MaybeRefOrGetter<JsonFormsUISchemaRegistryEntry[]>;
+  taskForm?: TaskForm;
+  variables: Record<string, VariableValue>;
+  translations: Record<string, any>;
+  uischemas?: Array<{
+    uischema: UISchemaElement;
+    tester?: JsonFormsUISchemaRegistryEntry['tester'] | string;
+  }>;
 }
 
 export interface Resource {
@@ -85,13 +97,8 @@ export interface VariableValue {
   valueInfo: Record<string, any>;
 }
 
-export const isTaskIdConfig = (
-  object: CamundaFormConfig,
-): object is CamundaFormTaskIdConfig => {
-  return (
-    Object.prototype.hasOwnProperty.call(object, 'taskId') &&
-    (object as any).taskId
-  );
+export const isTaskIdConfig = (object: CamundaFormConfig): object is CamundaFormTaskIdConfig => {
+  return Object.prototype.hasOwnProperty.call(object, 'taskId') && (object as any).taskId;
 };
 
 export const isProcessDefinitionIdConfig = (
@@ -156,7 +163,9 @@ const actions = [
   'camunda:resolve',
   'camunda:resolve-without-data',
   'camunda:error',
+  'camunda:error-without-data',
   'camunda:escalation',
+  'camunda:escalation-without-data',
 ] as const;
 
 export type Action = (typeof actions)[number];
@@ -166,7 +175,7 @@ export const isAction = (value: string): value is Action => {
 };
 
 export interface FormCallback {
-  onChange: (event: JsonFormsChangeEvent) => void;
+  onChange: (event: { data: any; errors?: unknown[] }) => void;
 
   onLoadRequest: (input: RequestInfo, init?: RequestInit) => void;
   onLoadResponse: (response: Response) => void;
@@ -208,13 +217,3 @@ export class ResponseException extends Error {
     };
   }
 }
-
-export const CamundaAdditionalErrorsKey: InjectionKey<ErrorObject[]> =
-  Symbol.for('camunda-jsonforms:camundaAdditionalErrors');
-
-export const CamundaFormApiKey: InjectionKey<ErrorObject[]> = Symbol.for(
-  'camunda-jsonforms:camundaFormApi',
-);
-
-export const CamundaFormEmitterKey: InjectionKey<SetupContext['emit']> =
-  Symbol.for('camunda-jsonforms:camundaFormEmitter');

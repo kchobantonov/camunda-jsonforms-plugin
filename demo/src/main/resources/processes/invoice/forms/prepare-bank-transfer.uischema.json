@@ -3,7 +3,8 @@
   "elements": [
     {
       "type": "TemplateLayout",
-      "template": "<p>Please prepare the bank transfer for the following invoice</p>"
+      "template": "<p>Please prepare the bank transfer for the following invoice</p>",
+      "lang": "ractive"
     },
     {
       "type": "HorizontalLayout",
@@ -14,7 +15,8 @@
         },
         {
           "type": "TemplateLayout",
-          "template": "<div><a v-if=\"context.variables?.invoiceDocument?.type === 'File'\" :href=\"context.camundaFormConfig.url + '/task/' + context.camundaFormConfig.taskId + '/variables/invoiceDocument/data'\">{{ context?.variables?.invoiceDocument?.valueInfo?.filename }}</a><span v-else> No invoice provided </span></div> "
+          "template": "{{#if context.variables.invoiceDocument && context.variables.invoiceDocument.type === 'File'}}<a href=\"{{context.camundaFormConfig.url}}/task/{{context.camundaFormConfig.taskId}}/variables/invoiceDocument/data\">{{context.variables.invoiceDocument.valueInfo.filename}}</a>{{else}}<span>No invoice provided</span>{{/if}}",
+          "lang": "ractive"
         }
       ]
     },
@@ -47,7 +49,9 @@
         "effect": "ENABLE",
         "condition": {
           "scope": "#/",
-          "schema": { "$ref": "/#" }
+          "schema": {
+            "$ref": "/#"
+          }
         }
       }
     }

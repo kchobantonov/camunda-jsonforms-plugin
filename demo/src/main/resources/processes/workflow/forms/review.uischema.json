@@ -1,0 +1,21 @@
+{
+  "type": "VerticalLayout",
+  "elements": [
+    {
+      "type": "Control",
+      "scope": "#/properties/reviewNotes"
+    },
+    {
+      "type": "Control",
+      "scope": "#/properties/reviewMeetingAt",
+      "options": {
+        "showActions": true
+      }
+    },
+    {
+      "type": "Button",
+      "label": "Complete task",
+      "action": "camunda:submit"
+    }
+  ]
+}

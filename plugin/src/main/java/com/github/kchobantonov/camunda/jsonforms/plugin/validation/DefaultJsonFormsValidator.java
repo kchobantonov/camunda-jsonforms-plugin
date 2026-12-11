@@ -1,56 +1,59 @@
 package com.github.kchobantonov.camunda.jsonforms.plugin.validation;
 
 import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.HashSet;
-import java.util.Set;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.camunda.bpm.engine.delegate.VariableScope;
-import org.camunda.bpm.engine.variable.Variables;
-import org.camunda.bpm.engine.variable.VariableMap;
-import org.camunda.bpm.engine.variable.value.TypedValue;
-import org.camunda.bpm.engine.variable.value.ObjectValue;
-import org.camunda.spin.plugin.variable.value.JsonValue;
 import org.camunda.bpm.engine.impl.context.Context;
-import org.camunda.bpm.engine.impl.form.validator.FormFieldConfigurationException;
-import org.camunda.bpm.engine.impl.form.validator.FormFieldValidator;
-import org.camunda.bpm.engine.impl.form.validator.FormFieldValidatorContext;
+import org.camunda.bpm.engine.ProcessEngineException;
 import org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity;
 import org.camunda.bpm.engine.impl.persistence.entity.ResourceEntity;
 import org.camunda.bpm.engine.impl.persistence.entity.TaskEntity;
+import org.camunda.bpm.engine.variable.VariableMap;
+import org.camunda.bpm.engine.variable.Variables;
+import org.camunda.bpm.engine.variable.value.ObjectValue;
+import org.camunda.bpm.engine.variable.value.TypedValue;
 import org.camunda.bpm.model.bpmn.instance.FlowElement;
 import org.camunda.bpm.model.bpmn.instance.StartEvent;
 import org.camunda.spin.json.SpinJsonNode;
-import org.springframework.util.Assert;
-
+import org.camunda.spin.plugin.variable.value.JsonValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.util.Assert;
 
-import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsErrorObject;
-import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsPathResourceResolver;
-import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsValidatorException;
-import com.github.kchobantonov.camunda.jsonforms.plugin.Utils;
-import com.networknt.schema.Error;
-import com.networknt.schema.Schema;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsErrorObject;
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsResources;
+import java.nio.charset.StandardCharsets;
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsPathResourceResolver;
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsValidatorException;
+import com.github.kchobantonov.camunda.jsonforms.plugin.Utils;
+import com.networknt.schema.Error;
+import com.networknt.schema.Schema;
 
-public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldValidator {
+public class DefaultJsonFormsValidator implements JsonFormsValidator {
     private static final ObjectMapper MAPPER = new ObjectMapper()
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     private static final Logger LOG = LoggerFactory.getLogger(DefaultJsonFormsValidator.class);
     private final JsonFormsPathResourceResolver resolver;
+    private final boolean requireSchema;
+
     private final Map<String, LoadedSchema> schemaCache = Collections.synchronizedMap(
             new LinkedHashMap<String, LoadedSchema>(16, 0.75f, true) {
                 @Override
@@ -59,8 +62,7 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
                 }
             });
 
-    private record LoadedSchema(JsonNode json, Schema schema) {
-    }
+    private record LoadedSchema(JsonNode json, Schema schema) { }
 
     /** Return null for custom schema sources that can change without a deployment. */
     protected String schemaCacheKey(String formKey, String deploymentId) {
@@ -90,24 +92,24 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
     }
 
     public DefaultJsonFormsValidator(JsonFormsPathResourceResolver resolver) {
-        this.resolver = resolver;
+        this(resolver, false);
     }
 
-    @Override
-    public boolean validate(Object submittedValue, FormFieldValidatorContext validatorContext) {
-        Map<String, Object> submittedValues = validatorContext.getSubmittedValues();
-        return validate(submittedValues, validatorContext.getVariableScope());
+    public DefaultJsonFormsValidator(JsonFormsPathResourceResolver resolver, boolean requireSchema) {
+        this.resolver = resolver;
+        this.requireSchema = requireSchema;
     }
 
     @Override
     public boolean validate(Map<String, Object> submittedValues, VariableScope variableScope) {
-
         String formKey = getFormKey(variableScope);
         if (formKey != null && formKey.startsWith(Utils.CAMUNDA_JSONFORMS_URL)) {
             String deploymentId = getDeploymentId(variableScope);
 
             LoadedSchema loaded = loadSchema(formKey, deploymentId);
             if (loaded == null) {
+                if (requireSchema) throw new org.camunda.bpm.engine.ProcessEngineException(
+                        "Missing required schema for JSON form " + formKey);
                 // Deliberately still a pass - refusing here would take down every form whose
                 // schema has not been deployed yet, which is not this class's call to make. But
                 // it is silent, and silence is the failure mode that matters: a schema resource
@@ -119,6 +121,7 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
                         + "was NOT validated", formKey, deploymentId);
             }
             if (loaded != null) {
+                Set<String> cleared = new HashSet<>();
                 ObjectNode object = MAPPER.createObjectNode();
                 VariableMap variables = Variables.fromMap(submittedValues);
                 for (String name : variables.keySet()) {
@@ -139,20 +142,37 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
                             || declares(property, loaded.json, "enum", null, new HashSet<>())
                             || declares(property, loaded.json, "const", null, new HashSet<>())) {
                         object.putNull(name);
+                    } else {
+                        cleared.add(name);
                     }
                 }
 
                 // Networknt flags name the forbidden annotation: writes forbid readOnly.
-                List<Error> errors = loaded.schema.validate(object,
-                        context -> context.executionConfig(config -> config.readOnly(true).writeOnly(false)));
+                List<Error> errors = new ArrayList<>(loaded.schema.validate(object,
+                        context -> context.executionConfig(config -> config.readOnly(true).writeOnly(false).locale(locale()))));
+                if (!cleared.isEmpty()) {
+                    // Clearing an optional editable field retains the legacy absence semantics,
+                    // but an explicitly submitted key must still pass access/name restrictions.
+                    ObjectNode explicit = object.deepCopy();
+                    cleared.forEach(explicit::putNull);
+                    loaded.schema.validate(explicit, context -> context.executionConfig(config ->
+                            config.readOnly(true).writeOnly(false).locale(locale()))).stream()
+                            .filter(error -> Set.of("readOnly", "additionalProperties", "unevaluatedProperties", "propertyNames")
+                                    .contains(error.getKeyword())).forEach(errors::add);
+                }
                 if (!errors.isEmpty()) {
-                    throw new JsonFormsValidatorException(toJsonFormsErrorObjects(errors));
+                    throw new JsonFormsValidatorException(toJsonFormsErrorObjects(errors).stream().distinct().toList());
                 }
                 additionalValidations(loaded.schema, object);
             }
         }
 
         return true;
+    }
+
+    protected Locale locale() {
+        var context = LocaleContextHolder.getLocaleContext();
+        return context == null || context.getLocale() == null ? Locale.ENGLISH : context.getLocale();
     }
 
     /** Detect explicit declarations; full validation still enforces intersecting constraints. */
@@ -229,7 +249,10 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
                 message = "does not satisfy \"" + error.getKeyword() + "\"";
             }
             JsonFormsErrorObject converted = new JsonFormsErrorObject(error.getKeyword(),
-                    error.getInstanceLocation().toString(), error.getSchemaLocation().toString(), message);
+                    error.getInstanceLocation() == null ? "" : error.getInstanceLocation().toString(),
+                    error.getSchemaLocation() == null ? null
+                            : error.getSchemaLocation().getFragment() == null ? error.getSchemaLocation().toString()
+                            : "#" + error.getSchemaLocation().getFragment(), message);
             Map<String, Object> params = new LinkedHashMap<>();
             if (error.getProperty() != null) {
                 if ("required".equals(error.getKeyword())) params.put("missingProperty", error.getProperty());
@@ -261,7 +284,7 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
                     .getProcessDefinition()
                     .getDeploymentId();
         }
-        throw new FormFieldConfigurationException("Could not get deployment id");
+        throw new ProcessEngineException("Could not get deployment id");
     }
 
     protected String getFormKey(VariableScope variableScope) {
@@ -282,26 +305,21 @@ public class DefaultJsonFormsValidator implements JsonFormsValidator, FormFieldV
     }
 
     protected InputStream getSchema(String formKey, String deploymentId) {
-        String deploymentLocation = Utils.getDeploymentLocation(formKey);
-        if (deploymentLocation != null) {
-            ResourceEntity schema = Context.getCommandContext()
-                    .getDeploymentManager()
-                    .findDeploymentById(deploymentId)
-                    .getResource(deploymentLocation + Utils.RESOURCE_SCHEMA_SUFFIX);
-
-            if (schema != null) {
-                return new ByteArrayInputStream(schema.getBytes());
-            }
-        }
-
-        String pathLocation = Utils.getPathLocation(formKey);
-        if (pathLocation != null && pathLocation.startsWith("/")) {
+        String path = Utils.getPathLocation(formKey);
+        String location = path != null ? path : Utils.getDeploymentLocation(formKey);
+        if (location == null) return null;
+        java.util.function.Function<String, InputStream> open = path != null ? name -> {
             Assert.notNull(resolver, "Resolver not setup correctly");
-            // the resolver takes a resource name, so the suffix has to be on it: asking for the
-            // bare location finds nothing, and validate() then passes every submission
-            return resolver.resolve(pathLocation + Utils.RESOURCE_SCHEMA_SUFFIX);
+            return resolver.resolve(name);
+        } : name -> {
+            ResourceEntity resource = Context.getCommandContext().getResourceManager()
+                    .findResourceByDeploymentIdAndResourceName(deploymentId, name);
+            return resource == null ? null : new ByteArrayInputStream(resource.getBytes());
+        };
+        if (JsonFormsResources.isDefinition(location)) {
+            JsonNode schema = JsonFormsResources.resolve(location, open).get("schema");
+            return schema == null ? null : new ByteArrayInputStream(schema.toString().getBytes(StandardCharsets.UTF_8));
         }
-
-        return null;
+        return open.apply(location + Utils.RESOURCE_SCHEMA_SUFFIX);
     }
 }

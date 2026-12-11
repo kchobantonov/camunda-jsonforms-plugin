@@ -1,11 +1,14 @@
 package com.github.kchobantonov.camunda.jsonforms.spring;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.Map;
 
-import com.github.kchobantonov.camunda.jsonforms.plugin.*;
 import org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -13,8 +16,49 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
 
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsPathResourceResolver;
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsRuntimeServicePlugin;
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsTaskServicePlugin;
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsValidatorException;
+
 /** Exercises the actual Spring condition, then the resulting engine behavior against deployed BPMN. */
 class ValidateOnCompletePropertyTest {
+  @ParameterizedTest(name = "validate-on-task-actions={0}")
+  @ValueSource(strings = {"unset", "false", "true"})
+  void actionGuardCanBeEnabledIndependentlyOfCompletion(String setting) {
+    try (var context = new AnnotationConfigApplicationContext()) {
+      if (!"unset".equals(setting)) context.getEnvironment().getPropertySources().addFirst(
+          new MapPropertySource("test", Map.of("camunda.jsonforms.validate-on-task-actions", setting)));
+      context.registerBean(JsonFormsPathResourceResolver.class, () -> path -> null);
+      context.register(JsonFormsPluginConfig.class);
+      context.refresh();
+      boolean enabled = "true".equals(setting);
+      var plugins = context.getBeansOfType(JsonFormsTaskServicePlugin.class);
+      assertEquals(enabled ? 1 : 0, plugins.size());
+      if (enabled) {
+        var config = new StandaloneInMemProcessEngineConfiguration();
+        plugins.values().iterator().next().preInit(config);
+        var service = (com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsTaskService) config.getTaskService();
+        assertEquals(true, service.isActionValidationEnabled());
+        assertFalse(service.isCompletionValidationEnabled());
+      }
+    }
+  }
+
+  @ParameterizedTest(name = "validate-on-start={0}")
+  @ValueSource(strings = {"unset", "false", "true"})
+  void startGuardIsOptIn(String setting) {
+    try (var context = new AnnotationConfigApplicationContext()) {
+      if (!"unset".equals(setting)) context.getEnvironment().getPropertySources().addFirst(
+          new MapPropertySource("test", Map.of("camunda.jsonforms.validate-on-start", setting)));
+      context.registerBean(JsonFormsPathResourceResolver.class, () -> path -> null);
+      context.register(JsonFormsPluginConfig.class);
+      context.refresh();
+      assertEquals("true".equals(setting) ? 1 : 0,
+          context.getBeansOfType(JsonFormsRuntimeServicePlugin.class).size());
+    }
+  }
+
   @ParameterizedTest(name = "validate-on-complete={0}")
   @ValueSource(strings = {"unset", "false", "true"})
   void propertyControlsTaskCompletionValidation(String setting) {

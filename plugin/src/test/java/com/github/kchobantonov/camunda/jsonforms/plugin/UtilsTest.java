@@ -14,6 +14,15 @@ import org.junit.jupiter.api.Test;
  * without the deployment name addresses both.
  */
 class UtilsTest {
+  @Test
+  void ambiguousFormSourcesCannotSelectDifferentSchemasForReadAndWrite() {
+    String key = Utils.CAMUNDA_JSONFORMS_URL + "?path=/forms/Start&deployment=forms/Other";
+    org.junit.jupiter.api.Assertions.assertThrows(org.camunda.bpm.engine.BadUserRequestException.class,
+        () -> Utils.getPathLocation(key));
+    org.junit.jupiter.api.Assertions.assertThrows(org.camunda.bpm.engine.BadUserRequestException.class,
+        () -> Utils.getDeploymentLocation(key));
+  }
+
 
   private static final String LOCATION = "forms/Start";
 
@@ -74,4 +83,15 @@ class UtilsTest {
     assertEquals("/forms/Orders/forms/Start", Utils.getPathLocation(served));
     assertNull(Utils.getDeploymentLocation(served));
   }
+
+    @org.junit.jupiter.api.Test void queryValuesRoundTripIncludingDelimitersAndUnicode() {
+        var values = java.util.Map.of("path", java.util.List.of("/forms/Review + Notes & Details%/start"), "label", java.util.List.of("Résumé"));
+        org.junit.jupiter.api.Assertions.assertEquals(values, Utils.parseQueryString(Utils.toQueryString(values)));
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(""), Utils.parseQueryString("debug").get("debug"));
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of("/forms/Input"), Utils.parseQueryString("%70ath=%2Fforms%2FInput").get("path"));
+        org.junit.jupiter.api.Assertions.assertThrows(org.camunda.bpm.engine.BadUserRequestException.class, () -> Utils.getPathLocation(Utils.CAMUNDA_JSONFORMS_URL + "?path=relative"));
+        org.junit.jupiter.api.Assertions.assertThrows(org.camunda.bpm.engine.BadUserRequestException.class, () -> Utils.getPathLocation(Utils.CAMUNDA_JSONFORMS_URL + "?path=/forms/Input&deployment=forms/Input"));
+    }
+
+
 }

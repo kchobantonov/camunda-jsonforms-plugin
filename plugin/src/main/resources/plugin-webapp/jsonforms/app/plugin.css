@@ -1,0 +1,40 @@
+/* Surrounding controls inherit the active Camunda/CIB seven Cockpit theme. */
+.jsonforms-cockpit {
+  padding: 16px;
+}
+.jsonforms-cockpit-overlay[hidden] {
+  display: none;
+}
+.jsonforms-cockpit-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1040;
+}
+.jsonforms-cockpit-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 900px;
+  max-width: 92vw;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: inherit;
+  box-shadow: -4px 0 12px rgba(0, 0, 0, 0.2);
+}
+.jsonforms-cockpit-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border-bottom: 1px solid #ddd;
+}
+.jsonforms-cockpit-header h3 {
+  margin: 0;
+}
+.jsonforms-cockpit-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 16px 360px;
+}

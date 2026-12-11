@@ -12,6 +12,12 @@ import org.camunda.bpm.engine.impl.util.xml.Element;
 
 public class JsonFormsParseListener extends AbstractBpmnParseListener {
 
+  private final JsonFormsSubmissionAudit audit;
+
+  public JsonFormsParseListener() { this(JsonFormsSubmissionAudit.DISABLED); }
+
+  public JsonFormsParseListener(JsonFormsSubmissionAudit audit) { this.audit = audit; }
+
   @Override
   public void parseUserTask(Element userTaskElement, ScopeImpl scope,
       ActivityImpl activity) {
@@ -20,6 +26,7 @@ public class JsonFormsParseListener extends AbstractBpmnParseListener {
     TaskFormHandler handler = taskDefinition.getTaskFormHandler();
     if (handler != null) {
       JsonFormsFormHandler jsonFormsHandler = new JsonFormsFormHandler(handler);
+      jsonFormsHandler.setSubmissionAudit(audit);
       jsonFormsHandler.setElement(userTaskElement);
       taskDefinition.setTaskFormHandler(jsonFormsHandler);
     }
@@ -33,6 +40,7 @@ public class JsonFormsParseListener extends AbstractBpmnParseListener {
       StartFormHandler handler = processDefinition.getStartFormHandler();
       if (handler != null) {
         JsonFormsFormHandler jsonFormsHandler = new JsonFormsFormHandler(handler);
+        jsonFormsHandler.setSubmissionAudit(audit);
         jsonFormsHandler.setElement(startEventElement);
         processDefinition.setStartFormHandler(jsonFormsHandler);
       }

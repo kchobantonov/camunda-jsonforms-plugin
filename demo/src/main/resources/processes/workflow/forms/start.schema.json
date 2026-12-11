@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "requestName": {
+      "type": "string",
+      "minLength": 3,
+      "title": "Request name"
+    },
+    "requestId": {
+      "type": "string",
+      "readOnly": true,
+      "title": "Server reference"
+    },
+    "requestedDeliveryDate": {
+      "type": "string",
+      "format": "date",
+      "title": "Requested delivery date",
+      "description": "Choose a preferred delivery date using the calendar."
+    }
+  },
+  "required": [
+    "requestName"
+  ],
+  "additionalProperties": false
+}

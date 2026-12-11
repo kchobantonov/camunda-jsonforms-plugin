@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="https://github.com/kchobantonov/camunda-jsonforms-plugin">
+  <process id="public-parallel-review" name="Public parallel review" isExecutable="true" camunda:historyTimeToLive="30">
+    <startEvent id="start" name="Request" camunda:formKey="embedded:app:webjars/forms/jsonforms.html?deployment=processes/workflow/forms/start.form.json"><extensionElements><camunda:properties><camunda:property name="jsonFormsValidator" value="${jsonFormsValidator}"/></camunda:properties></extensionElements></startEvent>
+    <intermediateCatchEvent id="prepare" name="Prepare request"><timerEventDefinition><timeDuration>PT3S</timeDuration></timerEventDefinition></intermediateCatchEvent>
+    <parallelGateway id="split"/>
+    <userTask camunda:priority="80" id="review" name="Review request" camunda:formKey="embedded:app:webjars/forms/jsonforms.html?deployment=processes/workflow/forms/review.form.json"><extensionElements><camunda:properties><camunda:property name="jsonFormsValidator" value="${jsonFormsValidator}"/></camunda:properties></extensionElements></userTask>
+    <userTask camunda:priority="60" id="budget" name="Approve budget" camunda:formKey="embedded:app:webjars/forms/jsonforms.html?deployment=processes/workflow/forms/budget.form.json"><extensionElements><camunda:properties><camunda:property name="jsonFormsValidator" value="${jsonFormsValidator}"/></camunda:properties></extensionElements></userTask>
+    <userTask id="confirm" name="Confirm outcome" camunda:formKey="embedded:app:webjars/forms/jsonforms.html?deployment=processes/workflow/forms/confirm.form.json"><extensionElements><camunda:properties><camunda:property name="jsonFormsValidator" value="${jsonFormsValidator}"/></camunda:properties></extensionElements></userTask>
+    <parallelGateway id="join"/>
+    <endEvent id="end"/>
+    <sequenceFlow id="flow0" sourceRef="start" targetRef="prepare"/>
+    <sequenceFlow id="flow1" sourceRef="prepare" targetRef="split"/>
+    <sequenceFlow id="flow2" sourceRef="split" targetRef="review"/>
+    <sequenceFlow id="flow3" sourceRef="split" targetRef="budget"/>
+    <sequenceFlow id="flow4" sourceRef="review" targetRef="join"/>
+    <sequenceFlow id="flow5" sourceRef="budget" targetRef="join"/>
+    <sequenceFlow id="flow6" sourceRef="join" targetRef="confirm"/>
+    <sequenceFlow id="flow7" sourceRef="confirm" targetRef="end"/>
+  </process>
+  <bpmndi:BPMNDiagram id="diagram"><bpmndi:BPMNPlane id="plane" bpmnElement="public-parallel-review">
+    <bpmndi:BPMNShape id="start_shape" bpmnElement="start"><dc:Bounds x="100" y="220" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="prepare_shape" bpmnElement="prepare"><dc:Bounds x="200" y="220" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="split_shape" bpmnElement="split"><dc:Bounds x="300" y="213" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="review_shape" bpmnElement="review"><dc:Bounds x="420" y="100" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="budget_shape" bpmnElement="budget"><dc:Bounds x="420" y="300" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="join_shape" bpmnElement="join"><dc:Bounds x="620" y="213" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="confirm_shape" bpmnElement="confirm"><dc:Bounds x="730" y="200" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="end_shape" bpmnElement="end"><dc:Bounds x="900" y="220" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="flow0_edge" bpmnElement="flow0"><di:waypoint x="136" y="238"/><di:waypoint x="200" y="238"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="flow1_edge" bpmnElement="flow1"><di:waypoint x="236" y="238"/><di:waypoint x="300" y="238"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="flow2_edge" bpmnElement="flow2"><di:waypoint x="325" y="213"/><di:waypoint x="325" y="140"/><di:waypoint x="420" y="140"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="flow3_edge" bpmnElement="flow3"><di:waypoint x="325" y="263"/><di:waypoint x="325" y="340"/><di:waypoint x="420" y="340"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="flow4_edge" bpmnElement="flow4"><di:waypoint x="520" y="140"/><di:waypoint x="645" y="140"/><di:waypoint x="645" y="213"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="flow5_edge" bpmnElement="flow5"><di:waypoint x="520" y="340"/><di:waypoint x="645" y="340"/><di:waypoint x="645" y="263"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="flow6_edge" bpmnElement="flow6"><di:waypoint x="670" y="238"/><di:waypoint x="730" y="238"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="flow7_edge" bpmnElement="flow7"><di:waypoint x="830" y="238"/><di:waypoint x="900" y="238"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</definitions>

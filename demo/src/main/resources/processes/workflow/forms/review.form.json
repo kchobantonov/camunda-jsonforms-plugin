@@ -1,0 +1,9 @@
+{
+  "resources": {
+    "schema": "review.schema.json",
+    "uischema": "review.uischema.json"
+  },
+  "config": {
+    "showUnfocusedDescription": true
+  }
+}

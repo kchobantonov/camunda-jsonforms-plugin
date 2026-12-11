@@ -1,0 +1,9 @@
+{
+  "resources": {
+    "schema": "confirm.schema.json",
+    "uischema": "confirm.uischema.json"
+  },
+  "config": {
+    "showUnfocusedDescription": true
+  }
+}

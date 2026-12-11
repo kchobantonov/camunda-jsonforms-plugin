@@ -16,14 +16,7 @@
     {
       "type": "Control",
       "scope": "#/properties/invoiceCategory",
-      "options": {
-        "vuetify": {
-          "v-autocomplete": {
-            "prepend-icon": "mdi-shape",
-            "attach": true
-          }
-        }
-      }
+      "options": {}
     },
     {
       "type": "Control",
@@ -38,7 +31,9 @@
         "effect": "ENABLE",
         "condition": {
           "scope": "#/",
-          "schema": { "$ref": "/#" }
+          "schema": {
+            "$ref": "/#"
+          }
         }
       }
     }

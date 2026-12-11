@@ -28,13 +28,7 @@
             {
               "type": "Control",
               "scope": "#/properties/nationality",
-              "options": {
-                "vuetify": {
-                  "v-autocomplete": {
-                    "attach": true
-                  }
-                }
-              }
+              "options": {}
             }
           ]
         },
@@ -109,7 +103,9 @@
             "effect": "ENABLE",
             "condition": {
               "scope": "#/",
-              "schema": { "$ref": "/#" }
+              "schema": {
+                "$ref": "/#"
+              }
             }
           }
         }
@@ -118,20 +114,6 @@
   ],
   "options": {
     "variant": "stepper",
-    "showNavButtons": true,
-    "vuetify": {
-      "preset": {
-        "theme": {
-          "themes": {
-            "light": {
-              "primary": "#356859",
-              "secondary": "#FD5523",
-              "accent": "#37966F",
-              "info": "#356859"
-            }
-          }
-        }
-      }
-    }
+    "showNavButtons": true
   }
 }

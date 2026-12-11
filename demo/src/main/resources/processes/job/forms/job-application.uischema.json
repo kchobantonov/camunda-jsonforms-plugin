@@ -1,21 +1,42 @@
 {
   "type": "TemplateLayout",
-  "template": "<v-card class=\"main-form\" flat><slot name=\"toolbar\"></slot><v-container style=\"pa-0\" fluid><v-row v-for=\"element in elements\" :key=\"element.name\"><v-col><slot v-if=\"element.name != 'toolbar'\" :name=\"element.name\"></slot></v-col></v-row></v-container></v-card>",
+  "template": "<section style='display:grid;gap:1rem'>{{> toolbar}}{{> item1}}</section>",
   "elements": [
     {
       "type": "TemplateLayout",
-      "template": "<v-toolbar><v-toolbar-title><div style='display: flex; gap: 1rem;'>{{translate('Job Application', 'Job Application')}} <validation-icon v-if='errors' :errors='errors'></validation-icon></div></v-toolbar-title><v-toolbar-items class='d-flex align-center'><div v-for=\"element in elements\" :key=\"element.name\"><slot :name=\"element.name\"></slot></div></v-toolbar-items></v-toolbar>",
+      "template": "<header style='display:flex;gap:1rem;align-items:center;flex-wrap:wrap'><h2>{{translate('Job Application', 'Job Application')}}</h2>{{> language}}{{> appearance}}</header>",
       "name": "toolbar",
       "elements": [
         {
-          "type": "TemplateLayout",
-          "template": "<v-select variant='plain' density='compact' hide-details='true' :model-value='context.locale' @update:modelValue='(value) => context.fireActionEvent(\"changeLang\", {\"lang\": value})' :items='[{\"label\": context.translate(\"static-text.English\", \"English\"), \"value\": \"en\"}, {\"label\": context.translate(\"static-text.Bulgarian\", \"Bulgarian\"), \"value\": \"bg\"}]' item-title='label' item-value='value'></v-select>"
+          "type": "HorizontalLayout",
+          "name": "language",
+          "elements": [
+            {
+              "type": "Button",
+              "label": "English",
+              "action": "changeLang",
+              "params": {
+                "lang": "en"
+              }
+            },
+            {
+              "type": "Button",
+              "label": "Български",
+              "action": "changeLang",
+              "params": {
+                "lang": "bg"
+              }
+            }
+          ]
         },
         {
-          "type": "TemplateLayout",
-          "template": "<v-btn icon @click='() => context.fireActionEvent(\"toggleDarkMode\")'><v-icon>{{ context.vuetify.dark ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon></v-btn>"
+          "type": "Button",
+          "name": "appearance",
+          "label": "Toggle appearance",
+          "action": "toggleDarkMode"
         }
-      ]
+      ],
+      "lang": "ractive"
     },
     {
       "type": "Categorization",
@@ -26,13 +47,14 @@
           "elements": [
             {
               "type": "TemplateLayout",
-              "template": "<v-container style=\"pa-0\"><v-row v-for=\"element in elements\" :key=\"element.name\"><v-col><slot :name=\"element.name\"></slot></v-col></v-row></v-container>",
+              "template": "<section style='display:grid;gap:1rem'>{{> applicant}}</section>",
               "elements": [
                 {
                   "type": "Template",
                   "name": "applicant"
                 }
-              ]
+              ],
+              "lang": "ractive"
             }
           ]
         },
@@ -42,13 +64,14 @@
           "elements": [
             {
               "type": "TemplateLayout",
-              "template": "<v-container style=\"pa-0\"><v-row v-for=\"element in elements\" :key=\"element.name\"><v-col><slot :name=\"element.name\"></slot></v-col></v-row></v-container>",
+              "template": "<section style='display:grid;gap:1rem'>{{> jobDetails}}</section>",
               "elements": [
                 {
                   "type": "Template",
                   "name": "jobDetails"
                 }
-              ]
+              ],
+              "lang": "ractive"
             }
           ]
         },
@@ -58,13 +81,15 @@
           "elements": [
             {
               "type": "TemplateLayout",
-              "template": "<v-container style=\"pa-0\"><v-row v-for=\"element in elements\" :key=\"element.name\"><v-col><slot :name=\"element.name\"></slot></v-col></v-row></v-container>",
+              "template": "<section style='display:grid;gap:1rem'>{{> item0}}</section>",
               "elements": [
                 {
                   "type": "Control",
-                  "scope": "#/properties/skills"
+                  "scope": "#/properties/skills",
+                  "name": "item0"
                 }
-              ]
+              ],
+              "lang": "ractive"
             }
           ]
         },
@@ -74,7 +99,7 @@
           "elements": [
             {
               "type": "TemplateLayout",
-              "template": "<v-container style=\"pa-0\"><v-row v-for=\"element in elements\" :key=\"element.name\"><v-col><slot :name=\"element.name\"></slot></v-col></v-row></v-container>",
+              "template": "<section style='display:grid;gap:1rem'>{{> item0}}</section>",
               "elements": [
                 {
                   "type": "ListWithDetail",
@@ -103,13 +128,7 @@
                               "scope": "#/properties/endDate"
                             }
                           ],
-                          "options": {
-                            "vuetify": {
-                              "v-container": {
-                                "class": "pa-0"
-                              }
-                            }
-                          }
+                          "options": {}
                         },
                         {
                           "type": "Control",
@@ -120,9 +139,11 @@
                         }
                       ]
                     }
-                  }
+                  },
+                  "name": "item0"
                 }
-              ]
+              ],
+              "lang": "ractive"
             }
           ]
         },
@@ -190,12 +211,7 @@
                   "type": "Control",
                   "scope": "#/properties/resume",
                   "options": {
-                    "formatMaximum": "512000",
-                    "vuetify": {
-                      "v-file-input": {
-                        "showSize": true
-                      }
-                    }
+                    "formatMaximum": "512000"
                   }
                 }
               ]
@@ -222,7 +238,9 @@
                     "effect": "ENABLE",
                     "condition": {
                       "scope": "#/",
-                      "schema": { "$ref": "/#" }
+                      "schema": {
+                        "$ref": "/#"
+                      }
                     }
                   }
                 }
@@ -234,14 +252,10 @@
       "options": {
         "vertical": false,
         "variant": "stepper",
-        "showNavButtons": true,
-        "vuetify": {
-          "v-stepper": {
-            "alt-labels": false,
-            "flat": true
-          }
-        }
-      }
+        "showNavButtons": true
+      },
+      "name": "item1"
     }
-  ]
+  ],
+  "lang": "ractive"
 }

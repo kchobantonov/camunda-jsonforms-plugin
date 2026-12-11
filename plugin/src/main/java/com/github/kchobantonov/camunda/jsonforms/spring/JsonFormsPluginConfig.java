@@ -3,19 +3,46 @@ package com.github.kchobantonov.camunda.jsonforms.spring;
 import org.camunda.bpm.spring.boot.starter.rest.CamundaJerseyResourceConfig;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsCamundaJerseyResourceConfig;
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsFormServicePlugin;
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsParseListenerProcessEnginePlugin;
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsPathResourceResolver;
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsRuntimeServicePlugin;
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsTaskServicePlugin;
+import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsSubmissionAudit;
 import com.github.kchobantonov.camunda.jsonforms.plugin.validation.DefaultJsonFormsValidator;
 import com.github.kchobantonov.camunda.jsonforms.plugin.validation.JsonFormsValidator;
 
+@org.springframework.boot.context.properties.EnableConfigurationProperties({JsonFormsCockpitProperties.class, JsonFormsTasklistProperties.class, JsonFormsSubmissionAuditProperties.class})
 @Configuration(proxyBeanMethods = false)
 public class JsonFormsPluginConfig {
+
+    @Bean
+    @ConditionalOnMissingBean(name = "jsonFormsTasklistConfiguration")
+    public org.springframework.boot.web.servlet.ServletRegistrationBean<com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsTasklistConfigServlet> jsonFormsTasklistConfiguration(
+            JsonFormsTasklistProperties properties,
+            @org.springframework.beans.factory.annotation.Value("${camunda.bpm.webapp.application-path:/camunda}") String webappPath) {
+        return new org.springframework.boot.web.servlet.ServletRegistrationBean<>(
+                new com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsTasklistConfigServlet(properties::getConfig),
+                webappPath.replaceAll("/+$", "") + "/app/tasklist/scripts/jsonforms/config.json");
+    }
+
+    /** Servlet-wide so custom Jersey application paths receive the same request locale. */
+    @Bean
+    @ConditionalOnMissingBean(name = "jsonFormsLocaleFilter")
+    public FilterRegistrationBean<JsonFormsLocaleFilter> jsonFormsLocaleFilter() {
+        var registration = new FilterRegistrationBean<>(new JsonFormsLocaleFilter());
+        // Run after Spring's general request-context filters, so their fallback locale
+        // cannot overwrite the explicit English default for a headerless request.
+        registration.setOrder(Ordered.LOWEST_PRECEDENCE - 100);
+        return registration;
+    }
+
 
     // enable JS logs for all forms by using JVM option
     // -DCAMUNDA_JSONFORMS_ENABLE_JS_CONSOLE_LOG=true
@@ -25,13 +52,19 @@ public class JsonFormsPluginConfig {
     //
     // -DCAMUNDA_JSONFORMS_LOAD_RESOURCES_FROM_PATH=/somepath
     
+    @Bean
+    @ConditionalOnMissingBean(JsonFormsSubmissionAudit.class)
+    public JsonFormsSubmissionAudit jsonFormsSubmissionAudit(JsonFormsSubmissionAuditProperties properties) {
+        return properties.createAudit();
+    }
+
     /**
      * Registers the Camunda JSON Forms parse listener plugin.
      */
     @Bean
     @ConditionalOnMissingBean(JsonFormsParseListenerProcessEnginePlugin.class)
-    public JsonFormsParseListenerProcessEnginePlugin jsonFormsParseListenerProcessEnginePlugin() {
-        return new JsonFormsParseListenerProcessEnginePlugin();
+    public JsonFormsParseListenerProcessEnginePlugin jsonFormsParseListenerProcessEnginePlugin(JsonFormsSubmissionAudit audit) {
+        return new JsonFormsParseListenerProcessEnginePlugin(audit);
     }
 
     /**
@@ -45,20 +78,30 @@ public class JsonFormsPluginConfig {
     }
 
     /**
-     * Registers the task service that holds {@code TaskService.complete} to the form's schema.
-     *
-     * <strong>Opt-in</strong>, with
-     * {@code camunda.jsonforms.validate-on-complete=true}, and off by default. The others on
-     * this class add a capability; this one changes the behaviour of an engine API an
-     * application may already be calling, so taking the form rendering must not silently take
-     * that too. See {@link JsonFormsTaskServicePlugin} for what it closes and why it is a
-     * separate plugin.
+     * Registers guards for native task commands on tasks declaring a form validator.
+     * Completion and resolve/error/escalation are independently opt-in through
+     * {@code camunda.jsonforms.validate-on-complete} and
+     * {@code camunda.jsonforms.validate-on-task-actions}; both default to false.
+     * Rendering a form does not implicitly change existing engine command behavior.
+     * Submission auditing also installs both guards so captured task payloads pass
+     * the declared validator before their snapshot is stored.
      */
     @Bean
-    @ConditionalOnProperty(name = "camunda.jsonforms.validate-on-complete", havingValue = "true")
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnExpression(
+            "${camunda.jsonforms.validate-on-complete:false} or ${camunda.jsonforms.validate-on-task-actions:false} or ${camunda.jsonforms.submission-audit.enabled:false}")
     @ConditionalOnMissingBean(JsonFormsTaskServicePlugin.class)
-    public JsonFormsTaskServicePlugin jsonFormsTaskServicePlugin() {
-        return new JsonFormsTaskServicePlugin();
+    public JsonFormsTaskServicePlugin jsonFormsTaskServicePlugin(
+            @org.springframework.beans.factory.annotation.Value("${camunda.jsonforms.validate-on-complete:false}") boolean complete,
+            @org.springframework.beans.factory.annotation.Value("${camunda.jsonforms.validate-on-task-actions:false}") boolean actions,
+            JsonFormsSubmissionAudit audit) {
+        return new JsonFormsTaskServicePlugin(complete, actions, audit);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "camunda.jsonforms.validate-on-start", havingValue = "true")
+    @ConditionalOnMissingBean(JsonFormsRuntimeServicePlugin.class)
+    public JsonFormsRuntimeServicePlugin jsonFormsRuntimeServicePlugin() {
+        return new JsonFormsRuntimeServicePlugin();
     }
 
     /**
@@ -66,8 +109,9 @@ public class JsonFormsPluginConfig {
      */
     @Bean(name = "jsonFormsValidator")
     @ConditionalOnMissingBean(name = "jsonFormsValidator")
-    public JsonFormsValidator jsonFormsValidator(JsonFormsPathResourceResolver resolver) {
-        return new DefaultJsonFormsValidator(resolver);
+    public JsonFormsValidator jsonFormsValidator(JsonFormsPathResourceResolver resolver,
+            @org.springframework.beans.factory.annotation.Value("${camunda.jsonforms.require-schema:false}") boolean requireSchema) {
+        return new DefaultJsonFormsValidator(resolver, requireSchema);
     }
 
     /**

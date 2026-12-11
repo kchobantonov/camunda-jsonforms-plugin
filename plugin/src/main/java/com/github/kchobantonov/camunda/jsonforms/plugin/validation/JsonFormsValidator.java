@@ -14,4 +14,8 @@ public interface JsonFormsValidator {
    */
   public boolean validate(Map<String, Object> submittedValues, VariableScope variableScope);
 
+  /** Task-action payloads use the ordinary form validation policy by default. */
+  default boolean validateAction(String action, Map<String, Object> submittedValues, VariableScope variableScope) {
+    return validate(submittedValues, variableScope);
+  }
 }

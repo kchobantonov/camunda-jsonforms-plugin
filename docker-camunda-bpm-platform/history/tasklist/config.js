@@ -18,7 +18,7 @@
 export default {
   // // custom libraries and scripts loading and initialization,
   // // see: https://docs.camunda.org/manual/latest/webapps/cockpit/extend/configuration/#custom-scripts
-  customScripts: ["scripts/load-camunda-json-forms", 'scripts/tasklist-audit-log.js'],
+  customScripts: ["scripts/load-camunda-jsonforms-form", 'scripts/tasklist-audit-log.js'],
   shortcuts: {
     claimTask: {
       key: 'ctrl+alt+c',

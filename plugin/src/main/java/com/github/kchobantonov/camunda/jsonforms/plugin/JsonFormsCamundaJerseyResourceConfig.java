@@ -7,11 +7,13 @@ public class JsonFormsCamundaJerseyResourceConfig extends CamundaJerseyResourceC
 
   static {
     CamundaRestResources.getConfigurationClasses().add(JsonFormsRestExceptionHandler.class);
+    CamundaRestResources.getConfigurationClasses().add(JsonFormsValidatorExceptionHandler.class);
   }
 
   @Override
   protected void registerAdditionalResources() {
     super.registerAdditionalResources();
     this.register(JsonFormsRestExceptionHandler.class);
+    this.register(JsonFormsValidatorExceptionHandler.class);
   }
 }

@@ -10,11 +10,6 @@ import java.util.StringTokenizer;
 
 public final class Utils {
     public static final String CAMUNDA_JSONFORMS_URL = "embedded:app:webjars/forms/jsonforms.html";
-    public static final String CUSTOM_FORM_FIELD_VALIDATOR_NAME = "jsonforms";
-
-    /** The {@code name} of the form-field constraint that names a JsonForms validator. */
-    public static final String CUSTOM_FORM_FIELD_VALIDATOR_CONSTRAINT = "validator";
-
     public static final String RESOURCE_SCHEMA_SUFFIX = ".schema.json";
     public static final String RESOURCE_UISCHEMA_SUFFIX = ".uischema.json";
     public static final String RESOURCE_I18N_SUFFIX = ".i18n.json";
@@ -69,7 +64,8 @@ public final class Utils {
                 if (result.length() > 0) {
                     result.append('&');
                 }
-                result.append(name).append('=').append(value);
+                result.append(java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8))
+                        .append('=').append(java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8));
             }
         }
         return result.toString();
@@ -81,16 +77,9 @@ public final class Utils {
         while (st.hasMoreTokens()) {
             String pair = st.nextToken();
             int pos = pair.indexOf('=');
-            List<String> values = ht.computeIfAbsent(pair.substring(0, pos), (key) -> new ArrayList<>());
-            if (pos == -1) {
-                values.add("");
-            } else {
-                try {
-                    values.add(URLDecoder.decode(pair.substring(pos + 1), "UTF-8"));
-                } catch (UnsupportedEncodingException e) {
-                    throw new RuntimeException(e);
-                }
-            }
+            String name = URLDecoder.decode(pos < 0 ? pair : pair.substring(0, pos), java.nio.charset.StandardCharsets.UTF_8);
+            String value = pos < 0 ? "" : URLDecoder.decode(pair.substring(pos + 1), java.nio.charset.StandardCharsets.UTF_8);
+            ht.computeIfAbsent(name, key -> new ArrayList<>()).add(value);
         }
         return ht;
     }
@@ -128,7 +117,11 @@ public final class Utils {
     }
 
     public static String getPathLocation(String formKey) {
-        return getQueryParamValue(formKey, Utils.CAMUNDA_FORM_KEY_QUERY_PARAM_PATH);
+        String path = getQueryParamValue(formKey, Utils.CAMUNDA_FORM_KEY_QUERY_PARAM_PATH);
+        if (path != null && (!path.startsWith("/") || path.length() < 2)) {
+            throw new org.camunda.bpm.engine.BadUserRequestException("A JSON form path must be an absolute resource path");
+        }
+        return path;
     }
 
     public static String getQueryParamValue(String formKey, String queryParam) {
@@ -138,6 +131,11 @@ public final class Utils {
         }
 
         Map<String, List<String>> parameters = Utils.parseQueryString(formKey.substring(queryStart + 1));
+        if (parameters.containsKey(CAMUNDA_FORM_KEY_QUERY_PARAM_DEPLOYMENT)
+                && parameters.containsKey(CAMUNDA_FORM_KEY_QUERY_PARAM_PATH)) {
+            throw new org.camunda.bpm.engine.BadUserRequestException(
+                    "A JSON form key must select either deployment or path, not both");
+        }
         List<String> value = parameters.get(queryParam);
         if (value == null || value.isEmpty()) {
             return null;

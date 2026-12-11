@@ -44,7 +44,8 @@ final class JsonFormsReadFilter {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     private static final SchemaRegistry REGISTRY = SchemaRegistry.withDialects(List.of(
-            dialect(Dialects.getDraft7()), dialect(Dialects.getDraft6()), dialect(Dialects.getDraft4())));
+            dialect(Dialects.getDraft7()), dialect(Dialects.getDraft6()), dialect(Dialects.getDraft4()),
+            dialect(Dialects.getDraft201909()), dialect(Dialects.getDraft202012())));
 
     private static Dialect dialect(Dialect base) {
         return Dialect.builder(base).keyword(new NonValidationKeyword("readOnly")).keyword(new Keyword() {

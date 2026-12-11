@@ -1,37 +1,24 @@
-# Camunda Platform Docker Images with JsonForms
+# Camunda Tomcat image assembly
 
-## Supported Tags/Releases
+All three root Dockerfiles build the Community Tomcat distribution directly and
+then add JSON Forms. See [Docker configuration](../docs/docker.md) for build/run
+instructions and settings.
 
-- tag: tomcat
-- version: 7.24.0
+- `download.sh` installs the versioned distribution, JDBC drivers and JMX agent.
+- `camunda-tomcat.sh` and `camunda-lib.sh` provide the upstream runtime behavior.
+- `scripts/prepare-overlay.mjs` separates engine, REST and Cockpit artifacts.
+- `scripts/install-tomcat.mjs` adapts the distribution's descriptors.
+- `camunda-invoice` contains the updated example and process-application bootstrap.
+- `history` contains optional history-plugin webapp configurations.
 
-## Build
+The Docker runtime and shell scripts are adapted from
+[Camunda upstream revision 8d108f2130178cbfdbbea802bf5087b38bd5c765](https://github.com/camunda/docker-camunda-bpm-platform/tree/8d108f2130178cbfdbbea802bf5087b38bd5c765),
+under the included [Apache 2.0 license](LICENSE.camunda). Local changes use the public
+CE download-center archive for releases, Maven Central for release metadata,
+optional BuildKit secret Maven settings, absolute build-repository paths and no
+shell command tracing. Driver overrides and snapshot Maven resolution remain.
+The runtime uses upstream Alpine 3.24 and Java 17 packaging and startup defaults.
+Image preparation and descriptor edits use JavaScript; no Python is required.
 
-Make sure that you have ran ```mvn clean install``` on the top level project folder before that.
-
-The image can be used to build a Docker image for a given Camunda Platform
-version and distribution.
-
-### Build a released version
-
-To build a community image specify the `ARCH` build
-argument. Possible values for `ARCH` are `amd64/`, `arm64v8/`.
-This need to be run on the project top level folder.
-
-```bash
-docker build -t camunda-bpm-platform-jsonforms:7.24.0 \
-  --build-arg ARCH=amd64/ \
-  .
-```
-
-## Running the image
-
-Read [README.md](https://github.com/camunda/docker-camunda-bpm-platform/blob/7.16/README.md) for different ways how to run that. 
-
-Note that if you are adding additional web applications those needs to be configured properly before you can use them with JsonForms.
-
-For example you can run the newly created image using the following command
-
-```bash
-docker run -d --name camunda-jsonforms -p 8080:8080 camunda-bpm-platform-jsonforms:7.24.0
-```
+The Run/WildFly scripts and old Keycloak XML are reference material; these images
+support Tomcat only. Keycloak configuration uses the standalone runtime adapter.

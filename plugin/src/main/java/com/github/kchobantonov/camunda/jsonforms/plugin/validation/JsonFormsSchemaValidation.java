@@ -1,14 +1,18 @@
 package com.github.kchobantonov.camunda.jsonforms.plugin.validation;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaContext;
 import com.networknt.schema.SchemaLocation;
 import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SchemaRegistryConfig;
 import com.networknt.schema.dialect.Dialect;
 import com.networknt.schema.dialect.Dialects;
+import com.networknt.schema.i18n.ResourceBundleMessageSource;
 import com.networknt.schema.keyword.Keyword;
 import com.networknt.schema.keyword.KeywordType;
 import com.networknt.schema.keyword.KeywordValidator;
@@ -18,7 +22,16 @@ import com.networknt.schema.keyword.RequiredValidator;
 /** The dialects used by deployed forms, with Everit's read/write enforcement semantics. */
 final class JsonFormsSchemaValidation {
     private static final SchemaRegistry REGISTRY = SchemaRegistry.withDialects(List.of(
-            dialect(Dialects.getDraft7()), dialect(Dialects.getDraft6()), dialect(Dialects.getDraft4())));
+            dialect(Dialects.getDraft7()), dialect(Dialects.getDraft6()), dialect(Dialects.getDraft4()),
+            dialect(Dialects.getDraft201909()), dialect(Dialects.getDraft202012())),
+            builder -> builder.schemaRegistryConfig(SchemaRegistryConfig.builder()
+                    .messageSource(new ResourceBundleMessageSource("jsv-messages") {
+                        @Override
+                        protected ResourceBundle getResourceBundle(String baseName, Locale locale) {
+                            return ResourceBundle.getBundle(baseName, locale,
+                                    ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
+                        }
+                    }).build()));
 
     private JsonFormsSchemaValidation() {
     }

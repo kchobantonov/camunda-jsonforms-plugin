@@ -1,0 +1,14 @@
+{
+  "type": "VerticalLayout",
+  "elements": [
+    {
+      "type": "Control",
+      "scope": "#/properties/confirmed"
+    },
+    {
+      "type": "Button",
+      "label": "Complete task",
+      "action": "camunda:submit"
+    }
+  ]
+}

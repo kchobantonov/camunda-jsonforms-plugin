@@ -33,6 +33,15 @@ public class DelegateJsonFormsValidator implements JsonFormsValidator {
   public boolean validate(final Map<String, Object> submittedValues,
       final VariableScope variableScope) {
 
+    return validateWithAction(submittedValues, variableScope, null);
+  }
+
+  @Override
+  public boolean validateAction(String action, Map<String, Object> values, VariableScope scope) {
+    return validateWithAction(values, scope, action);
+  }
+
+  private boolean validateWithAction(Map<String, Object> submittedValues, VariableScope variableScope, String action) {
     final DelegateExecution execution = getExecution(variableScope);
 
     if (shouldPerformPaContextSwitch(execution)) {
@@ -41,12 +50,12 @@ public class DelegateJsonFormsValidator implements JsonFormsValidator {
 
       return Context.executeWithinProcessApplication(new Callable<Boolean>() {
         public Boolean call() throws Exception {
-          return doValidate(submittedValues, variableScope);
+          return action == null ? doValidate(submittedValues, variableScope) : doValidate(submittedValues, variableScope, action);
         }
       }, processApplicationReference, new InvocationContext(execution));
 
     } else {
-      return doValidate(submittedValues, variableScope);
+      return action == null ? doValidate(submittedValues, variableScope) : doValidate(submittedValues, variableScope, action);
 
     }
 
@@ -74,6 +83,10 @@ public class DelegateJsonFormsValidator implements JsonFormsValidator {
 
   protected boolean doValidate(final Map<String, Object> submittedValues,
       final VariableScope variableScope) {
+    return doValidate(submittedValues, variableScope, null);
+  }
+
+  protected boolean doValidate(Map<String, Object> submittedValues, VariableScope variableScope, String action) {
     JsonFormsValidator validator;
 
     if (clazz != null) {
@@ -101,7 +114,7 @@ public class DelegateJsonFormsValidator implements JsonFormsValidator {
     }
 
     JsonFormsValidatorInvocation invocation = new JsonFormsValidatorInvocation(validator, submittedValues,
-        variableScope);
+        variableScope, action);
     try {
       Context
           .getProcessEngineConfiguration()

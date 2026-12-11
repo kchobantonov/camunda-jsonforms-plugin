@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsFolderResources;
 import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsFolderResources.Mount;
@@ -53,6 +54,12 @@ public class StaticResourceConfiguration implements WebMvcConfigurer {
      * is running is a restart either way.
      */
     private final JsonFormsFolderResources localForms = JsonFormsFolderResources.fromSystemProperties();
+
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry) {
+        registry.addViewController("/workflow").setViewName("redirect:/workflow/");
+        registry.addViewController("/workflow/").setViewName("forward:/workflow/index.html");
+    }
 
     /** One handler per archive, so the browser reads the identical files the server side does. */
     @Override

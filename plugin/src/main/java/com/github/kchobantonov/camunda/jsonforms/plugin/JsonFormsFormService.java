@@ -7,26 +7,30 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
 import org.camunda.bpm.engine.BadUserRequestException;
+import org.camunda.bpm.engine.ProcessEngineException;
 import org.camunda.bpm.engine.exception.DeploymentResourceNotFoundException;
 import org.camunda.bpm.engine.exception.NotFoundException;
 import org.camunda.bpm.engine.form.FormData;
+import org.camunda.bpm.engine.form.StartFormData;
 import org.camunda.bpm.engine.impl.GetDeployedTaskFormCmd;
 import org.camunda.bpm.engine.impl.cfg.CommandChecker;
 import org.camunda.bpm.engine.impl.cmd.GetDeployedStartFormCmd;
 import org.camunda.bpm.engine.impl.cmd.GetDeploymentResourceCmd;
 import org.camunda.bpm.engine.impl.cmd.GetTaskFormVariablesCmd;
+import org.camunda.bpm.engine.impl.cmd.GetStartFormVariablesCmd;
+import org.camunda.bpm.engine.impl.cmd.GetStartFormCmd;
+import org.camunda.bpm.engine.impl.context.Context;
 import org.camunda.bpm.engine.impl.interceptor.CommandContext;
 import org.camunda.bpm.engine.impl.persistence.entity.DeploymentEntity;
 import org.camunda.bpm.engine.impl.persistence.entity.ResourceEntity;
 import org.camunda.bpm.engine.impl.persistence.entity.TaskEntity;
-import org.camunda.bpm.engine.impl.persistence.entity.TaskManager;
 import org.camunda.bpm.engine.variable.VariableMap;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -38,7 +42,7 @@ import org.springframework.util.Assert;
  * attached json forms schema.
  */
 public class JsonFormsFormService extends org.camunda.bpm.engine.impl.FormServiceImpl {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private final JsonFormsPathResourceResolver resolver;
 
     public JsonFormsFormService(JsonFormsPathResourceResolver resolver) {
@@ -77,6 +81,29 @@ public class JsonFormsFormService extends org.camunda.bpm.engine.impl.FormServic
         return commandExecutor.execute(new JsonFromsGetDeployedTaskFormCmd(taskId));
     }
 
+    @Override
+    public VariableMap getStartFormVariables(String processDefinitionId, Collection<String> names,
+            boolean deserializeObjectValues) {
+        return commandExecutor.execute(new GetStartFormVariablesCmd(processDefinitionId, names,
+                deserializeObjectValues) {
+            @Override
+            public VariableMap execute(CommandContext context) {
+                VariableMap result = super.execute(context); // retain the engine's read checks
+                StartFormData form = context.runWithoutAuthorization(new GetStartFormCmd(processDefinitionId));
+                if (isJsonForm(form.getFormKey())) {
+                    VariableMap selectors = names == null || names.isEmpty() ? result
+                            : new GetStartFormVariablesCmd(processDefinitionId, null, false).execute(context);
+                    scopeToSchema(result, getSchema(form.getFormKey(), form.getDeploymentId()), selectors);
+                }
+                return result;
+            }
+        });
+    }
+
+    private static boolean isJsonForm(String key) {
+        return key != null && key.startsWith(Utils.CAMUNDA_JSONFORMS_URL);
+    }
+
     protected class JsonFormsGetTaskFormVariablesCmd extends GetTaskFormVariablesCmd {
         public JsonFormsGetTaskFormVariablesCmd(String taskId, Collection<String> variableNames,
                 boolean deserializeObjectValues) {
@@ -84,60 +111,43 @@ public class JsonFormsFormService extends org.camunda.bpm.engine.impl.FormServic
         }
 
         @Override
-        public VariableMap execute(CommandContext commandContext) {
-            VariableMap result = super.execute(commandContext);
-
-            final TaskManager taskManager = commandContext.getTaskManager();
-            // check if this is going to be retrieved from the cache or will invoke select
-            // from the db
-            TaskEntity task = taskManager.findTaskById(resourceId);
-
+        public VariableMap execute(CommandContext context) {
+            VariableMap result = super.execute(context);
+            TaskEntity task = context.getTaskManager().findTaskById(resourceId);
             task.initializeFormKey();
-
-            if (task.getFormKey() != null
-                    && task.getFormKey().startsWith(Utils.CAMUNDA_JSONFORMS_URL)) {
-
-                DeploymentEntity deploymentEntity = commandContext.getDeploymentManager()
+            if (isJsonForm(task.getFormKey())) {
+                DeploymentEntity deployment = context.getDeploymentManager()
                         .findDeploymentById(task.getProcessDefinition().getDeploymentId());
-                if (deploymentEntity != null) {
-                    InputStream schema = getSchema(task, deploymentEntity);
-                    if (schema != null) {
-                        try (schema) {
-                            JsonNode jsonSchema = MAPPER.readTree(schema);
-                            if (jsonSchema == null || !jsonSchema.isObject()) return result;
-
-                            VariableMap evaluationValues = result;
-                            if (formVariableNames != null && !formVariableNames.isEmpty()) {
-                                // Conditions may depend on variables outside the requested subset.
-                                // Read those serialized so inspecting a selector cannot load classes.
-                                evaluationValues = new GetTaskFormVariablesCmd(resourceId, null, false)
-                                        .execute(commandContext);
-                                for (String name : result.keySet()) {
-                                    evaluationValues.putValueTyped(name, result.getValueTyped(name));
-                                }
-                            }
-                            JsonFormsReadFilter.filter(result, jsonSchema.toString(), evaluationValues);
-
-                            JsonNode properties = jsonSchema.get("properties");
-                            if (properties != null && properties.isObject()) {
-                                for (Iterator<Map.Entry<String, Object>> entryIterator = result.entrySet()
-                                        .iterator(); entryIterator.hasNext();) {
-                                    Map.Entry<String, Object> entry = entryIterator.next();
-                                    JsonNode property = properties.get(entry.getKey());
-
-                                    if (property == null || property.path("writeOnly").asBoolean(false)) {
-                                        entryIterator.remove();
-                                    }
-                                }
-                            }
-                        } catch (IOException e) {
-                            // ignore invalid JSON schema
-                        }
+                VariableMap selectors = result;
+                if (formVariableNames != null && !formVariableNames.isEmpty()) {
+                    selectors = new GetTaskFormVariablesCmd(resourceId, null, false).execute(context);
+                    for (String name : result.keySet()) {
+                        selectors.putValueTyped(name, result.getValueTyped(name));
                     }
                 }
+                scopeToSchema(result, deployment == null ? null : getSchema(task, deployment), selectors);
             }
-
             return result;
+        }
+    }
+
+    /** A declared form never receives unfiltered variables when its schema is unavailable. */
+    protected void scopeToSchema(VariableMap result, InputStream resource, VariableMap selectors) {
+        if (resource == null) {
+            throw new BadUserRequestException("Cannot read the JSON form schema to filter variables");
+        }
+        try (resource) {
+            JsonNode schema = MAPPER.readTree(resource);
+            if (schema == null || !(schema.isObject() || schema.isBoolean())) {
+                throw new BadUserRequestException("The JSON form schema must be an object or boolean");
+            }
+            JsonFormsReadFilter.filter(result, schema.toString(), selectors);
+            JsonNode properties = schema.path("properties");
+            // Iterate names only: an undeserialized ObjectValue must never be unwrapped here.
+            result.keySet().removeIf(name -> !properties.has(name)
+                    || properties.path(name).path("writeOnly").asBoolean(false));
+        } catch (IOException exception) {
+            throw new BadUserRequestException("Cannot read the JSON form schema to filter variables", exception);
         }
     }
 
@@ -168,6 +178,14 @@ public class JsonFormsFormService extends org.camunda.bpm.engine.impl.FormServic
 
             for (CommandChecker checker : commandContext.getProcessEngineConfiguration().getCommandCheckers()) {
                 checker.checkReadDeployment(deploymentId);
+            }
+
+            if (JsonFormsResources.isDefinition(resourceName)) {
+                return bundle(resourceName, name -> {
+                    ResourceEntity resource = commandContext.getResourceManager()
+                            .findResourceByDeploymentIdAndResourceName(deploymentId, name);
+                    return resource == null ? null : new ByteArrayInputStream(resource.getBytes());
+                }, "deployment '" + deploymentId + "'");
             }
 
             List<ResourceEntity> resources = commandContext
@@ -271,6 +289,10 @@ public class JsonFormsFormService extends org.camunda.bpm.engine.impl.FormServic
      * @param source   where the resources are being read from, for the not-found message
      */
     protected InputStream bundle(String location, Function<String, InputStream> lookup, String source) {
+        if (JsonFormsResources.isDefinition(location)) {
+            return new ByteArrayInputStream(JsonFormsResources.resolve(location, lookup)
+                    .toString().getBytes(StandardCharsets.UTF_8));
+        }
         String schemaResourcePath = location + Utils.RESOURCE_SCHEMA_SUFFIX;
         String uischemaResourcePath = location + Utils.RESOURCE_UISCHEMA_SUFFIX;
         String i18nResourcePath = location + Utils.RESOURCE_I18N_SUFFIX;
@@ -302,32 +324,39 @@ public class JsonFormsFormService extends org.camunda.bpm.engine.impl.FormServic
         }
     }
 
-    /** One resource as a string, or null when it is not there or cannot be read. */
+    /** One valid JSON resource, null only when absent; an unreadable or invalid part fails the bundle. */
     private static String read(Function<String, InputStream> lookup, String resourceName) {
         try (InputStream resource = lookup.apply(resourceName)) {
-            return resource == null ? null : new String(resource.readAllBytes(), StandardCharsets.UTF_8);
+            if (resource == null) return null;
+            String text = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
+            if (text.startsWith("\uFEFF")) text = text.substring(1);
+            JsonNode document = MAPPER.readTree(text);
+            if (document == null || document.isMissingNode()) {
+                throw new ProcessEngineException("Empty JSON form resource: " + resourceName);
+            }
+            return text;
         } catch (IOException e) {
-            return null;
+            throw new ProcessEngineException("Cannot read JSON form resource: " + resourceName, e);
         }
     }
 
     protected InputStream getSchema(TaskEntity task, DeploymentEntity deploymentEntity) {
-        String deploymentLocation = Utils.getDeploymentLocation(task.getFormKey());
-        if (deploymentLocation != null) {
-            ResourceEntity schema = deploymentEntity.getResource(deploymentLocation + Utils.RESOURCE_SCHEMA_SUFFIX);
-            if (schema != null) {
-                return new ByteArrayInputStream(schema.getBytes());
-            }
-        }
+        return getSchema(task.getFormKey(), deploymentEntity.getId());
+    }
 
-        String pathLocation = Utils.getPathLocation(task.getFormKey());
-        if (pathLocation != null && pathLocation.startsWith("/")) {
-            // the resolver takes a resource name, so the suffix has to be on it: asking for the
-            // bare location finds nothing, and this method returning null silently switches off
-            // the schema-scoping of form variables
-            return resolver.resolve(pathLocation + Utils.RESOURCE_SCHEMA_SUFFIX);
+    protected InputStream getSchema(String formKey, String deploymentId) {
+        String path = Utils.getPathLocation(formKey);
+        String location = path != null ? path : Utils.getDeploymentLocation(formKey);
+        if (location == null) return null;
+        Function<String, InputStream> open = path != null ? resolver::resolve : name -> {
+            ResourceEntity resource = Context.getCommandContext().getResourceManager()
+                    .findResourceByDeploymentIdAndResourceName(deploymentId, name);
+            return resource == null ? null : new ByteArrayInputStream(resource.getBytes());
+        };
+        if (JsonFormsResources.isDefinition(location)) {
+            JsonNode schema = JsonFormsResources.resolve(location, open).get("schema");
+            return schema == null ? null : new ByteArrayInputStream(schema.toString().getBytes(StandardCharsets.UTF_8));
         }
-
-        return null;
+        return open.apply(location + Utils.RESOURCE_SCHEMA_SUFFIX);
     }
 }

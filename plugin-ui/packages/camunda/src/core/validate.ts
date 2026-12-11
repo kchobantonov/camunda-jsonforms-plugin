@@ -1,6 +1,7 @@
 import type { CamundaFormConfig } from './types';
 import type { SchemaObject, ValidateFunction } from 'ajv';
-import { createAjv as createDefaultAjv } from '@chobantonov/jsonforms-vuetify-renderers';
+import Ajv from 'ajv';
+import addFormats from 'ajv-formats';
 
 export const CamundaFormConfigSchema: SchemaObject = {
   $schema: 'http://json-schema.org/draft-07/schema#',
@@ -80,28 +81,23 @@ export const CamundaFormConfigSchema: SchemaObject = {
   },
 };
 
-export type validate<T> = ((data: unknown) => data is T) &
-  Pick<ValidateFunction, 'errors'>;
+export type validate<T> = ((data: unknown) => data is T) & Pick<ValidateFunction, 'errors'>;
 
-const ajv = createDefaultAjv();
-const isCamundaFormConfig = ajv.compile(
-  CamundaFormConfigSchema
-) as validate<CamundaFormConfig>;
+const ajv = addFormats(new Ajv({ strict: false }));
+const isCamundaFormConfig = ajv.compile(CamundaFormConfigSchema) as validate<CamundaFormConfig>;
 
-export const validateCamundaFormConfig = (
-  config: unknown
-): CamundaFormConfig => {
+export const validateCamundaFormConfig = (config: unknown): CamundaFormConfig => {
   if (isCamundaFormConfig(config)) {
     return config;
   } else {
     throw new Error(
       ajv.errorsText(
         isCamundaFormConfig.errors?.filter((e: any) => e.keyword !== 'if'),
-        { separator: '\n', dataVar: 'CamundaFormConfig' }
+        { separator: '\n', dataVar: 'CamundaFormConfig' },
       ) +
         '\n\n' +
         'current input data:\n' +
-        (config ? JSON.stringify(config) : config)
+        (config ? JSON.stringify(config) : config),
     );
   }
 };

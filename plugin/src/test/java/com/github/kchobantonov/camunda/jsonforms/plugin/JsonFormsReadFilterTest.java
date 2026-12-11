@@ -1,6 +1,11 @@
 package com.github.kchobantonov.camunda.jsonforms.plugin;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -18,7 +23,10 @@ import org.camunda.bpm.engine.variable.value.SerializableValue;
 import org.camunda.bpm.engine.variable.value.TypedValue;
 import org.camunda.spin.plugin.impl.SpinProcessEnginePlugin;
 import org.camunda.spin.plugin.variable.SpinValues;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -60,6 +68,69 @@ class JsonFormsReadFilterTest {
     private static final String PUBLIC_PERSON = """
             {"name":"Alice", "ordinary":"shown", "children":[{"name":"Bob"}]}
             """;
+
+    @Test
+    void missingMalformedAndUnscopedSchemasNeverExposeTaskVariables() throws Exception {
+        for (String invalid : List.of("", "null", "[]", "{} {}", "{", "{}", "false", "true")) {
+            String deployment = engine.getRepositoryService().createDeployment()
+                    .addString("read.bpmn", PROCESS.replace("FORM_KEY",
+                            "embedded:app:webjars/forms/jsonforms.html?deployment=forms/Read"))
+                    .addString("forms/Read.schema.json", invalid).deploy().getId();
+            try {
+                String instance = engine.getRuntimeService().startProcessInstanceByKey("readForm",
+                        Map.of("secret", "must not escape")).getId();
+                String task = engine.getTaskService().createTaskQuery().processInstanceId(instance).singleResult().getId();
+                if (List.of("{}", "false", "true").contains(invalid)) {
+                    assertTrue(engine.getFormService().getTaskFormVariables(task).isEmpty());
+                } else {
+                    assertThrows(org.camunda.bpm.engine.BadUserRequestException.class,
+                            () -> engine.getFormService().getTaskFormVariables(task));
+                }
+            } finally { engine.getRepositoryService().deleteDeployment(deployment, true); }
+        }
+        String deployment = deploy(SCHEMA, true);
+        try {
+            pathSchema = null;
+            String instance = engine.getRuntimeService().startProcessInstanceByKey("readForm",
+                    Map.of("secret", "must not escape")).getId();
+            String task = engine.getTaskService().createTaskQuery().processInstanceId(instance).singleResult().getId();
+            assertThrows(org.camunda.bpm.engine.BadUserRequestException.class,
+                    () -> engine.getFormService().getTaskFormVariables(task));
+        } finally { engine.getRepositoryService().deleteDeployment(deployment, true); }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void startFormDefaultsAreFilteredIncludingSelectorsOutsideRequestedNames(boolean deserialize) {
+        String start = PROCESS.replace("<startEvent id=\"start\"/>", """
+            <startEvent id="start" camunda:formKey="embedded:app:webjars/forms/jsonforms.html?deployment=forms/Read">
+              <extensionElements><camunda:formData>
+                <camunda:formField id="secret" type="string" defaultValue="hidden"/>
+                <camunda:formField id="selector" type="string" defaultValue="private"/>
+                <camunda:formField id="label" type="string" defaultValue="visible"/>
+                <camunda:formField id="internal" type="string" defaultValue="unlisted"/>
+              </camunda:formData></extensionElements>
+            </startEvent>
+            """).replace("FORM_KEY", "unrelated");
+        var deployment = engine.getRepositoryService().createDeployment().addString("start.bpmn", start)
+                .addString("forms/Read.schema.json", """
+                    {"properties":{"label":{},"selector":{},"secret":{}},
+                     "if":{"properties":{"selector":{"const":"private"}},"required":["selector"]},
+                     "then":{"properties":{"secret":{"writeOnly":true}}}}
+                    """).deploy();
+        try {
+            String definition = engine.getRepositoryService().createProcessDefinitionQuery()
+                    .deploymentId(deployment.getId()).singleResult().getId();
+            var form = engine.getFormService();
+            assertEquals(java.util.Set.of("label", "selector"),
+                    form.getStartFormVariables(definition, null, deserialize).keySet());
+            assertTrue(form.getStartFormVariables(definition, List.of("secret"), deserialize).isEmpty());
+            assertEquals("visible", form.getStartFormVariables(definition, List.of("label"), deserialize).get("label"));
+            // The defaults belong to the deployed form; repeated reads must never strip them there.
+            assertEquals("hidden", form.getStartFormData(definition).getFormFields().stream()
+                    .filter(field -> field.getId().equals("secret")).findFirst().orElseThrow().getValue().getValue());
+        } finally { engine.getRepositoryService().deleteDeployment(deployment.getId(), true); }
+    }
 
     @BeforeAll
     void startEngine() {
@@ -252,4 +323,52 @@ class JsonFormsReadFilterTest {
     private static JsonNode json(TypedValue value) throws Exception {
         return MAPPER.readTree(((SerializableValue) value).getValueSerialized());
     }
+
+    @Test void dynamicReferencesKeepRecursiveSecretsOutOfReadResponses() throws Exception {
+        var variables = Variables.createVariables();
+        variables.putValueTyped("profile", SpinValues.jsonValue("""
+            {"label":"Visible","secret":"Hidden","children":[{"label":"Child","secret":"Hidden"}]}
+            """).create());
+        JsonFormsReadFilter.filter(variables, """
+            {"$schema":"https://json-schema.org/draft/2020-12/schema",
+             "$defs":{"entry":{"$dynamicAnchor":"entry","type":"object","properties":{
+               "label":{},"secret":{"writeOnly":true},"children":{"type":"array","items":{"$dynamicRef":"#entry"}}}}},
+             "properties":{"profile":{"$ref":"#/$defs/entry"}}}
+            """);
+        assertEquals(MAPPER.readTree("""
+            {"label":"Visible","children":[{"label":"Child"}]}
+            """), json(variables.getValueTyped("profile")));
+    }
+
+    @Test void unevaluatedPropertiesHonorWriteOnlyAnnotations() throws Exception {
+        var variables = Variables.createVariables();
+        variables.putValueTyped("profile", SpinValues.jsonValue("""
+            {"label":"Visible","secret":"Hidden"}
+            """).create());
+        JsonFormsReadFilter.filter(variables, """
+            {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{
+              "profile":{"type":"object","properties":{"label":{}},"unevaluatedProperties":{"writeOnly":true}}}}
+            """);
+        assertEquals(MAPPER.readTree("""
+            {"label":"Visible"}
+            """), json(variables.getValueTyped("profile")));
+    }
+
+    @Test void recursiveReferencesKeepNestedSecretsOutOfReadResponses() throws Exception {
+        var variables = Variables.createVariables().putValue("label", "Visible").putValue("secret", "Hidden");
+        variables.putValueTyped("children", SpinValues.jsonValue("""
+            [{"label":"Child","secret":"Hidden"}]
+            """).create());
+        JsonFormsReadFilter.filter(variables, """
+            {"$schema":"https://json-schema.org/draft/2019-09/schema","$recursiveAnchor":true,
+             "type":"object","properties":{"label":{},"secret":{"writeOnly":true},
+             "children":{"type":"array","items":{"$recursiveRef":"#"}}}}
+            """);
+        assertFalse(variables.containsKey("secret"));
+        assertEquals(MAPPER.readTree("""
+            [{"label":"Child"}]
+            """), json(variables.getValueTyped("children")));
+    }
+
+
 }

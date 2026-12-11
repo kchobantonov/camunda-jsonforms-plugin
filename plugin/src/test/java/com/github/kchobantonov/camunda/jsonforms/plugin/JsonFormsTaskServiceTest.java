@@ -15,8 +15,6 @@ import org.camunda.bpm.engine.ProcessEngine;
 import org.camunda.bpm.engine.delegate.VariableScope;
 import org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
-import org.camunda.bpm.engine.impl.form.validator.FormFieldValidator;
-import org.camunda.bpm.engine.impl.form.validator.FormFieldValidatorContext;
 import org.camunda.bpm.engine.repository.DeploymentBuilder;
 import org.camunda.bpm.engine.runtime.ProcessInstance;
 import org.camunda.bpm.engine.task.Task;
@@ -43,27 +41,10 @@ class JsonFormsTaskServiceTest {
   private static final String PROCESS = "CompletionTest";
   private static final String BPMN = "completion.bpmn";
 
-  /** The same form, with the validator declared as a {@code camunda:property} instead. */
-  private static final String PROPERTY_PROCESS = "CompletionPropertyTest";
-  private static final String PROPERTY_BPMN = "completion-property.bpmn";
-
-  /** The same form again, declaring both at once, each naming a different validator. */
-  private static final String BOTH_PROCESS = "CompletionBothTest";
-  private static final String BOTH_BPMN = "completion-both.bpmn";
-
   private ProcessEngine engine;
 
   /** The bean {@code ${jsonFormsValidator}} resolves to - counts its runs, validates for real. */
   private CountingValidator validator;
-
-  /**
-   * The bean {@code ${permissiveValidator}} resolves to: counts, and passes anything.
-   *
-   * Only {@code completion-both.bpmn} names it, on its form field, so that picking it instead of
-   * the property's validator is not a subtle difference in bookkeeping but the schema going
-   * unenforced - which is what the precedence test asserts against.
-   */
-  private PermissiveValidator permissiveValidator;
 
   @AfterEach
   void tearDown() {
@@ -177,139 +158,54 @@ class JsonFormsTaskServiceTest {
         () -> engine.getFormService().submitTaskForm(taskId, accept(false, "checked")));
   }
 
-  // ---- once, and only once ---------------------------------------------------------------
-
-  /**
-   * What lets {@link JsonFormsFormHandler#submitFormVariables} skip a validator it read off a
-   * form field: the engine runs that same constraint itself, so running it here as well would
-   * put every submitted form through the schema twice.
-   *
-   * The submission has to be a <em>valid</em> one for this to mean anything. An invalid one is
-   * refused by whichever run comes first and would count 1 either way; only a submission that
-   * gets all the way through can show the second run that is not there. Remove the skip in
-   * {@code submitFormVariables} and this is 2.
-   */
+  /** A successful submission proves validation is neither skipped nor duplicated. */
   @Test
-  void submitTaskFormRunsAFormFieldValidatorOnceNotTwice() {
+  void submitTaskFormRunsThePropertyValidatorOnce() {
     String taskId = startAndGetTask(withValidation());
-
-    engine.getFormService().submitTaskForm(taskId, accept(true, "identity checked by phone"));
-
-    assertEquals(1, validator.runs(),
-        "the engine runs the form field constraint; the form handler must not run it again");
-    assertNull(task());
-  }
-
-  /**
-   * And the other side of that skip: on {@code complete} the engine runs no form handler and no
-   * form field validation, so this library's own run is the only one there is. It has to happen,
-   * and it has to happen once.
-   */
-  @Test
-  void completeRunsAFormFieldValidatorOnceNotTwice() {
-    String taskId = startAndGetTask(withValidation());
-
-    engine.getTaskService().complete(taskId, accept(true, "identity checked by phone"));
-
-    assertEquals(1, validator.runs(), "complete() reaches the schema exactly once");
-    assertNull(task());
-  }
-
-  /**
-   * The skip is narrow, and this is what holds it to that.
-   *
-   * A validator named by a {@code camunda:property} is not a form field constraint, so the
-   * engine knows nothing about it and never runs it. If {@code submitFormVariables} skipped
-   * that one too, this form would be submitted with nothing checking it at all - the schema
-   * silently switched off for every process that declares its validator this way.
-   */
-  @Test
-  void submitTaskFormStillRunsAValidatorDeclaredAsAProperty() {
-    String taskId = startAndGetTask(withValidation(), PROPERTY_BPMN, PROPERTY_PROCESS);
-
-    assertThrows(JsonFormsValidatorException.class,
-        () -> engine.getFormService().submitTaskForm(taskId, accept(false, "checked")));
-
-    assertEquals(1, validator.runs(), "nobody but the form handler runs a property validator");
-    assertNotNull(task(), "the task must still be open after a refused submission");
-  }
-
-  /** The same declaration, counted on a submission that passes: run, and run once. */
-  @Test
-  void submitTaskFormRunsAPropertyValidatorOnceNotTwice() {
-    String taskId = startAndGetTask(withValidation(), PROPERTY_BPMN, PROPERTY_PROCESS);
-
-    engine.getFormService().submitTaskForm(taskId, accept(true, "identity checked by phone"));
-
+    engine.getFormService().submitTaskForm(taskId, accept(true, "review checked"));
     assertEquals(1, validator.runs());
     assertNull(task());
   }
 
-  /** And {@code complete} is guarded whichever way the task declares its validator. */
   @Test
-  void completeIsGuardedByAValidatorDeclaredAsAProperty() {
-    String taskId = startAndGetTask(withValidation(), PROPERTY_BPMN, PROPERTY_PROCESS);
-
-    assertThrows(JsonFormsValidatorException.class,
-        () -> engine.getTaskService().complete(taskId, accept(false, "checked")));
-
+  void completeRunsThePropertyValidatorOnce() {
+    String taskId = startAndGetTask(withValidation());
+    engine.getTaskService().complete(taskId, accept(true, "review checked"));
     assertEquals(1, validator.runs());
-    assertNotNull(task());
+    assertNull(task());
   }
 
-  // ---- which declaration wins --------------------------------------------------------------
-
-  /**
-   * A task declaring both: the {@code camunda:property} is the one in force.
-   *
-   * That is the preferred way to name a validator, and the form field constraint is the older
-   * one, so a task that carries both has been migrated and means the property. The two name
-   * different validators here and the form field's refuses nothing, which turns the question
-   * into one the test can answer without reading the handler: a submission that violates the
-   * schema is refused, so the property's validator is what ran.
-   */
+  /** Native field validators do not opt a task into JSON Forms validation. */
   @Test
-  void thePropertyValidatorWinsOverTheFormFieldOne() {
-    String taskId = startAndGetTask(withValidation(), BOTH_BPMN, BOTH_PROCESS);
-
-    assertThrows(JsonFormsValidatorException.class,
-        () -> engine.getTaskService().complete(taskId, accept(false, "checked")));
-
-    assertEquals(1, validator.runs(), "the property's validator is the one that runs");
-    assertEquals(0, permissiveValidator.runs(), "the form field's is not consulted");
-    assertNotNull(task());
-  }
-
-  /** The same on the other route, where the form handler is invoked rather than bypassed. */
-  @Test
-  void thePropertyValidatorWinsOnSubmitTaskFormToo() {
-    String taskId = startAndGetTask(withValidation(), BOTH_BPMN, BOTH_PROCESS);
-
-    assertThrows(JsonFormsValidatorException.class,
-        () -> engine.getFormService().submitTaskForm(taskId, accept(false, "checked")));
-
-    assertEquals(1, validator.runs(), "the property's validator is the one that runs");
-    assertNotNull(task());
-  }
-
-  /**
-   * And the skip does not follow the losing declaration.
-   *
-   * The form field constraint still exists, so the engine still runs it on {@code
-   * submitTaskForm} - that is the engine's doing and not something this library can call off.
-   * What matters is that the form handler does not treat that as a reason to skip its own run:
-   * the engine is running the <em>other</em> validator, so skipping would leave the property's
-   * one unrun on the very path it was written for. Two runs here is the cost of declaring two
-   * validators, and it is the BPMN saying so.
-   */
-  @Test
-  void aValidSubmissionRunsBothDeclaredValidatorsOnceEach() {
-    String taskId = startAndGetTask(withValidation(), BOTH_BPMN, BOTH_PROCESS);
-
-    engine.getFormService().submitTaskForm(taskId, accept(true, "identity checked by phone"));
-
-    assertEquals(1, validator.runs(), "the property's validator, run by the form handler");
-    assertEquals(1, permissiveValidator.runs(), "the form field's, run by the engine");
+  void nativeFieldValidationRemainsIndependentOfJsonForms() throws Exception {
+    var configuration = withValidation();
+    var nativeRuns = new AtomicInteger();
+    configuration.getBeans().put("nativeFieldValidator",
+        (org.camunda.bpm.engine.impl.form.validator.FormFieldValidator) (value, context) -> {
+          nativeRuns.incrementAndGet();
+          return true;
+        });
+    engine = configuration.buildProcessEngine();
+    String source;
+    try (var resource = getClass().getClassLoader().getResourceAsStream(BPMN)) {
+      source = new String(resource.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+    source = source.replaceAll("(?s)<camunda:properties>.*?</camunda:properties>",
+        java.util.regex.Matcher.quoteReplacement("""
+          <camunda:formData><camunda:formField id="notes" type="string">
+            <camunda:validation><camunda:constraint name="validator" config="${nativeFieldValidator}"/></camunda:validation>
+          </camunda:formField></camunda:formData>
+          """));
+    engine.getRepositoryService().createDeployment().addString("native-field.bpmn", source)
+        .addClasspathResource("forms/Decision.schema.json").deploy();
+    engine.getRuntimeService().startProcessInstanceByKey(PROCESS);
+    engine.getTaskService().complete(task().getId(), accept(false, "native completion"));
+    assertEquals(0, validator.runs());
+    assertEquals(0, nativeRuns.get());
+    engine.getRuntimeService().startProcessInstanceByKey(PROCESS);
+    engine.getFormService().submitTaskForm(task().getId(), accept(false, "native form"));
+    assertEquals(0, validator.runs());
+    assertEquals(1, nativeRuns.get());
     assertNull(task());
   }
 
@@ -370,6 +266,19 @@ class JsonFormsTaskServiceTest {
     engine.getTaskService().complete(taskId, accept(false, "checked"));
 
     assertNull(task(), "with no schema there is nothing to refuse against");
+  }
+
+  @Test
+  void unauthorizedCompletionDoesNotRunTheValidator() {
+    String taskId = startAndGetTask(withValidation());
+    engine.getProcessEngineConfiguration().setAuthorizationEnabled(true);
+    engine.getIdentityService().setAuthenticatedUserId("unprivileged");
+    try {
+      assertThrows(org.camunda.bpm.engine.AuthorizationException.class,
+          () -> engine.getTaskService().complete(taskId, accept(false, "checked")));
+      assertEquals(0, validator.runs());
+    } finally { engine.getIdentityService().clearAuthentication(); }
+    assertNotNull(task());
   }
 
   // ---- fixture --------------------------------------------------------------------------
@@ -433,10 +342,8 @@ class JsonFormsTaskServiceTest {
 
     // ${jsonFormsValidator} in the BPMN resolves against the engine's bean map
     validator = new CountingValidator();
-    permissiveValidator = new PermissiveValidator();
     Map<Object, Object> beans = new HashMap<>();
     beans.put("jsonFormsValidator", validator);
-    beans.put("permissiveValidator", permissiveValidator);
     configuration.setBeans(beans);
 
     List<org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin> plugins = new java.util.ArrayList<>();
@@ -451,17 +358,8 @@ class JsonFormsTaskServiceTest {
     return configuration;
   }
 
-  /**
-   * The real validator, counting how many times a submission reaches it.
-   *
-   * It wraps {@link DefaultJsonFormsValidator} rather than standing in for it, so every
-   * assertion in this file still runs the actual schema; the count is the only thing added.
-   * Both of the ways in funnel through {@code validate(Map, VariableScope)} - the engine's
-   * form field validation arrives through {@link FormFieldValidator}, this library's through
-   * {@link JsonFormsValidator} - which is exactly what makes a double run visible.
-   */
-  static class CountingValidator implements JsonFormsValidator, FormFieldValidator {
-
+  /** Counts actual whole-submission schema validation. */
+  static class CountingValidator implements JsonFormsValidator {
     private final DefaultJsonFormsValidator delegate = new DefaultJsonFormsValidator(null);
     private final AtomicInteger runs = new AtomicInteger();
 
@@ -471,39 +369,6 @@ class JsonFormsTaskServiceTest {
       return delegate.validate(submittedValues, variableScope);
     }
 
-    @Override
-    public boolean validate(Object submittedValue, FormFieldValidatorContext context) {
-      return validate(context.getSubmittedValues(), context.getVariableScope());
-    }
-
-    int runs() {
-      return runs.get();
-    }
-  }
-
-  /**
-   * A validator that refuses nothing, and counts.
-   *
-   * It stands for "the wrong one was picked": if a submission this would have waved through is
-   * refused, the other declaration is the one in force.
-   */
-  static class PermissiveValidator implements JsonFormsValidator, FormFieldValidator {
-
-    private final AtomicInteger runs = new AtomicInteger();
-
-    @Override
-    public boolean validate(Map<String, Object> submittedValues, VariableScope variableScope) {
-      runs.incrementAndGet();
-      return true;
-    }
-
-    @Override
-    public boolean validate(Object submittedValue, FormFieldValidatorContext context) {
-      return validate(context.getSubmittedValues(), context.getVariableScope());
-    }
-
-    int runs() {
-      return runs.get();
-    }
+    int runs() { return runs.get(); }
   }
 }

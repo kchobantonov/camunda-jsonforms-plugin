@@ -1,0 +1,86 @@
+{
+  "sourceRepository": "https://github.com/kchobantonov/jsonforms-svelte",
+  "sourceCommit": "5c07f5908666449ec855cacd5e9215bf50878ab4",
+  "sourcePath": "packages/jsonforms-svelte-shadcn-webcomponent/src/lib/components/ui",
+  "official": {
+    "upstreamRevision": "23daf0e26e65e247e49a18b9757b19c4f95437e0",
+    "style": "nova",
+    "components": {
+      "accordion": "cd68b3cc1e4b1da761b96808056b8e2bb181199b1bb2ca382e7235e8b66c2974",
+      "avatar": "7cf68c9597f4061f602f9e774c9e84fdfbd08350cbcce4d7e6e20bf48e37c70e",
+      "badge": "9608cf1ac8c4265ca415b6072d4812a9d241638bfcf3821e24a9ff9183b0f358",
+      "breadcrumb": "6b38f9f25c32de6d422958220207be4e3ff4f645440bcb374c2f98bf0a783ad5",
+      "button": "fcc9783d6787e16bee4ff4176cd00e4e2fef0c62bfb96ece4299e1f2cc456f84",
+      "calendar": "5f7ca1a7bfd7f53ea26caf9f50279f70137732c54e45615045be74855c9403b9",
+      "card": "3c088198d88f4e27771e627d0ba8c8dabb4d2adf7db7eaa6d1513293a49380e0",
+      "checkbox": "eaa35720171cf19e5cc9f7781cf03c6505c05e8d2f897cee1f71f22191d2930f",
+      "collapsible": "c3d92072a8f4b890b7c7ac2dfdacfc8640f61bef54a38eecec8fbc4e36ef4485",
+      "command": "95519283c35ca7c724640528f3058463ee1322a5569e18d63ef75ccc7280e29d",
+      "dialog": "46fde0c7ff50726da4ea5b51e9b59c1fa2fba460761f3ebf92918ee75de372b5",
+      "field": "9fb9a20c2dbd3ba2e8adba7bf53e7b273a1360b8755c7145ebd04788fa458f9e",
+      "input": "c3c8bb0051dfa60c13f7ca24cbf279252132761d99f734a4f6193a505f3d92a6",
+      "input-group": "d5898b7799da0a9cbc9d64d5121ccb656392375c53caeb9d1cc3e16497f950e9",
+      "input-otp": "200eb5c42298d63f25f2a11c7979a273b34fe44784a61d03a86528eb9a5014bc",
+      "item": "7b46fb5f2a8f303dc6694289172c12dd4f8d40ffb787a02ce6c8ea29da4fb358",
+      "label": "3cec04a4307ff83b6a388d3488eeb11f49f160d2a59307a5299388a7cab8ef40",
+      "native-select": "ec05a816d4370f8e8800964c870cee8d108d9c1d5810e883802b978b0a8a6ac0",
+      "popover": "5c5829e416be5e94291b1cfab7b3f27cce1b7e2cf1b02c51d3597c72c69e6dd9",
+      "progress": "5193ad91db7d5a244272bb1e597fb35bbe08c971b52c0817e4851509e6f95760",
+      "radio-group": "272bbfc6c5dfa62aac681a8c29f988cb64c22b8936581479ff6bd08ccd24e470",
+      "resizable": "cb85a8cf1ef6094f3aeeefe8a140e5f4fdf68cef0d62d7998bc92f332b9f10ff",
+      "select": "882ea1ebe640f4eddd312625478dae96ec5ec8e0367edcc3b3a7b3c584570635",
+      "separator": "e4f42a31633fc40370aed3d8a63c625bb970e5c126402ebfd4980f9e438cef73",
+      "slider": "96b38953bce1ab4428a8161b3a744a8b201c4322461510f70292d6e9e56719c5",
+      "switch": "7dc80ea0eee6df40970044119696c2a86a922ef3844f4af608e596cb0351373b",
+      "table": "63bfe792f8629e07fbb1edc59fda03124958f97a48d1d8d0598159a29d729e28",
+      "tabs": "a4a547dec91c58b35d07803d24dc46a637a0f52c87d32057234117194446c689",
+      "textarea": "fbaca4e7bc2fc7dad553c0d3eaad8e649f4bac802e24e13217f7883c2ee4c9b5",
+      "toggle": "cce956cb7dbd267f89e5b1296fc7b1fe2411c9421be86caeef6495579beda627",
+      "toggle-group": "628dbfda4f5d5351c2710965c0fc9ac736c903944863ad3c06fb02e603bec2d1",
+      "tooltip": "b1e3f79883028218cc847816851a74baf5576987fc16a639ac1d411b319ff510"
+    }
+  },
+  "extras": [
+    {
+      "repository": "ieedan/shadcn-svelte-extras",
+      "component": "stepper",
+      "upstreamRevision": "b18b6301951a519aea96ac791a881c547cea44be",
+      "license": "MIT",
+      "licenseCopyright": "Copyright (c) 2024 Aidan Bleser",
+      "runtimeDependencies": ["runed@0.35.1", "svelte-toolbelt@0.10.6"]
+    },
+    {
+      "repository": "ieedan/shadcn-svelte-extras",
+      "component": "tags-input",
+      "upstreamRevision": "b18b6301951a519aea96ac791a881c547cea44be",
+      "license": "MIT",
+      "licenseCopyright": "Copyright (c) 2024 Aidan Bleser",
+      "runtimeDependencies": []
+    },
+    {
+      "repository": "ieedan/shadcn-svelte-extras",
+      "component": "color-picker",
+      "upstreamRevision": "b18b6301951a519aea96ac791a881c547cea44be",
+      "license": "MIT",
+      "licenseCopyright": "Copyright (c) 2024 Aidan Bleser",
+      "runtimeDependencies": ["runed@0.35.1", "svelte-toolbelt@0.10.6", "bits-ui@^2.20.0"]
+    }
+  ],
+  "hostAdditions": {
+    "alert": {
+      "upstreamRevision": "23daf0e26e65e247e49a18b9757b19c4f95437e0",
+      "registry": "https://raw.githubusercontent.com/huntabyte/shadcn-svelte/23daf0e26e65e247e49a18b9757b19c4f95437e0/docs/static/registry/styles/nova/alert.json",
+      "registrySha256": "2c0122cc580532c9bd7d89657229e19d77095d34c58c3e12162db326b14c2779"
+    },
+    "spinner": {
+      "upstreamRevision": "23daf0e26e65e247e49a18b9757b19c4f95437e0",
+      "registry": "https://raw.githubusercontent.com/huntabyte/shadcn-svelte/23daf0e26e65e247e49a18b9757b19c4f95437e0/docs/static/registry/styles/nova/spinner.json",
+      "registrySha256": "bdd31b9901948d74eb3f303ea7b2f5ac4fc1708e7dfc893b4948c9f543a6f4ba"
+    },
+    "sheet": {
+      "upstreamRevision": "23daf0e26e65e247e49a18b9757b19c4f95437e0",
+      "registry": "https://raw.githubusercontent.com/huntabyte/shadcn-svelte/23daf0e26e65e247e49a18b9757b19c4f95437e0/docs/static/registry/styles/nova/sheet.json",
+      "registrySha256": "a3349362f214ebb38722eb27738dd6b7031be35eb088ed56b6f6e6738f2beeaa"
+    }
+  }
+}

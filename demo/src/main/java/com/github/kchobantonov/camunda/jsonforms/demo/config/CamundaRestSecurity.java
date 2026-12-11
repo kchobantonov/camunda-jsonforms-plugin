@@ -3,7 +3,7 @@ package com.github.kchobantonov.camunda.jsonforms.demo.config;
 import java.util.List;
 
 import org.camunda.bpm.engine.rest.security.auth.ProcessEngineAuthenticationFilter;
-import org.camunda.bpm.engine.rest.security.auth.impl.HttpBasicAuthenticationProvider;
+import org.camunda.bpm.engine.ProcessEngine;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,14 +34,25 @@ public class CamundaRestSecurity {
     return bean;
   }
 
-  // add basic auth to support pnpm run camunda-wc:dev server calls to engine-rest
+  // The native filter installs/clears identities; the provider adds the restricted demo guest.
   @Bean
   public FilterRegistrationBean<ProcessEngineAuthenticationFilter> processEngineAuthenticationFilter() {
     FilterRegistrationBean<ProcessEngineAuthenticationFilter> registration = new FilterRegistrationBean<>();
     registration.setName("camunda-auth");
+    registration.setOrder(10);
     registration.setFilter(new ProcessEngineAuthenticationFilter());
-    registration.addInitParameter("authentication-provider", HttpBasicAuthenticationProvider.class.getName());
+    registration.addInitParameter("authentication-provider", WorkflowAuthenticationProvider.class.getName());
     registration.addUrlPatterns("/engine-rest/*");
     return registration;
   }
+
+  @Bean
+  public FilterRegistrationBean<AnonymousWorkflowRestFilter> anonymousWorkflowRestFilter(ProcessEngine engine) {
+    var registration = new FilterRegistrationBean<>(new AnonymousWorkflowRestFilter(engine));
+    registration.setName("anonymous-workflow-surface");
+    registration.setOrder(20); // after the native filter installs the request identity
+    registration.addUrlPatterns("/engine-rest/*");
+    return registration;
+  }
+
 }

@@ -1,6 +1,6 @@
 {
   "type": "TemplateLayout",
-  "template": "<div id=\"myform\"><slot></slot></div>",
+  "template": "<div id=\"myform\">{{> item0}}</div>",
   "elements": [
     {
       "type": "VerticalLayout",
@@ -16,13 +16,7 @@
         {
           "type": "Control",
           "scope": "#/properties/loanRequest/properties/currency",
-          "options": {
-            "vuetify": {
-              "v-autocomplete": {
-                "attach": true
-              }
-            }
-          }
+          "options": {}
         },
         {
           "type": "Control",
@@ -37,40 +31,27 @@
           "scope": "#/properties/loanRequest/properties/gender",
           "options": {
             "format": "radio",
-            "vuetify": {
-              "v-radio-group": {
-                "row": true
-              },
-              "v-radio": {
-                "Male": {
-                  "on-icon": "mdi-gender-male",
-                  "off-icon": "mdi-gender-male"
-                },
-                "Female": {
-                  "on-icon": "mdi-gender-female",
-                  "off-icon": "mdi-gender-female"
-                },
-                "Unspecified": {
-                  "on-icon": "mdi-gender-male-female",
-                  "off-icon": "mdi-gender-male-female"
-                }
-              }
-            }
+            "orientation": "horizontal"
           }
         },
         {
           "type": "TemplateLayout",
-          "template": "<div class=\"container\"><slot name=\"0\"></slot><slot name=\"1\"></slot></div>",
+          "template": "<div style='display:grid;gap:1rem'>{{> item0}}{{> item1}}</div>",
           "elements": [
             {
               "type": "TemplateLayout",
-              "template": "<img :src=\"data.loanRequest.picture\" style=\"height: 100px; width: 100px;\"></img>"
+              "template": "<img src=\"{{data.loanRequest.picture}}\" style=\"height: 100px; width: 100px;\">",
+              "lang": "ractive",
+              "name": "item0"
             },
             {
               "type": "Control",
-              "scope": "#/properties/loanRequest/properties/picture"
+              "scope": "#/properties/loanRequest/properties/picture",
+              "options": { "format": "file" },
+              "name": "item1"
             }
-          ]
+          ],
+          "lang": "ractive"
         },
         {
           "type": "Control",
@@ -78,7 +59,7 @@
         },
         {
           "type": "TemplateLayout",
-          "template": "<div class=\"container\"><div class=\"row\"><div class=\"col shrink\"><slot name=\"0\"></slot></div><div class=\"col shrink\"><slot name=\"1\"></slot></div><div class=\"col grow\"></div></div></div>",
+          "template": "<div style='display:grid;gap:1rem'><div style='display:flex;gap:1rem'><div >{{> item0}}</div><div >{{> item1}}</div><div style='flex:1'></div></div></div>",
           "elements": [
             {
               "type": "Button",
@@ -88,42 +69,55 @@
               "options": {
                 "i18n": "button.request-loan"
               },
-              "variables": {
-                "action": {
-                  "type": "String",
-                  "value": "submit-with-file"
-                }
-              },
               "rule": {
                 "effect": "ENABLE",
                 "condition": {
                   "scope": "#/",
-                  "schema": { "$ref": "/#" }
+                  "schema": {
+                    "$ref": "/#"
+                  }
                 }
-              }
+              },
+              "params": {
+                "variables": {
+                  "action": {
+                    "type": "String",
+                    "value": "submit-with-file"
+                  }
+                }
+              },
+              "name": "item0"
             },
             {
               "type": "Button",
               "action": "camunda:submit",
               "label": "Request Loan Without File",
               "color": "secondary",
-              "variables": {
-                "action": {
-                  "type": "String",
-                  "value": "submit-no-file"
-                }
-              },
               "rule": {
                 "effect": "ENABLE",
                 "condition": {
                   "scope": "#/properties/loanRequest",
-                  "schema": { "$ref": "/#/properties/loanRequest" }
+                  "schema": {
+                    "$ref": "/#/properties/loanRequest"
+                  }
                 }
-              }
+              },
+              "params": {
+                "variables": {
+                  "action": {
+                    "type": "String",
+                    "value": "submit-no-file"
+                  }
+                }
+              },
+              "name": "item1"
             }
-          ]
+          ],
+          "lang": "ractive"
         }
-      ]
+      ],
+      "name": "item0"
     }
-  ]
+  ],
+  "lang": "ractive"
 }

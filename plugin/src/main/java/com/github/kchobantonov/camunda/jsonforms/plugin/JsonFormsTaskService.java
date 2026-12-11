@@ -3,109 +3,199 @@ package com.github.kchobantonov.camunda.jsonforms.plugin;
 import java.util.Map;
 
 import org.camunda.bpm.engine.impl.TaskServiceImpl;
-import org.camunda.bpm.engine.impl.form.handler.TaskFormHandler;
-import org.camunda.bpm.engine.impl.interceptor.Command;
+import org.camunda.bpm.engine.impl.cmd.CompleteTaskCmd;
+import org.camunda.bpm.engine.impl.cmd.ResolveTaskCmd;
+import org.camunda.bpm.engine.impl.cmd.HandleTaskBpmnErrorCmd;
+import org.camunda.bpm.engine.impl.cmd.HandleTaskEscalationCmd;
 import org.camunda.bpm.engine.impl.interceptor.CommandContext;
 import org.camunda.bpm.engine.impl.persistence.entity.TaskEntity;
-import org.camunda.bpm.engine.impl.task.TaskDefinition;
 import org.camunda.bpm.engine.variable.VariableMap;
 import org.camunda.bpm.engine.variable.Variables;
 
 /**
- * A {@link org.camunda.bpm.engine.TaskService} that holds {@code complete} to the same form
- * schema {@code submitTaskForm} is held to.
+ * Holds direct task completion and configured task actions to the JSON form's submission contract.
  *
- * <h2>The gap this closes</h2>
+ * <p>Camunda invokes form handlers on {@code FormService.submitTaskForm}, but its
+ * ordinary {@code TaskService.complete} command does not. Without this opt-in
+ * service, a caller using {@code POST /task/{id}/complete} bypasses the declared
+ * form validator, including readOnly, const and additionalProperties restrictions.
  *
- * Validation lives in {@link JsonFormsFormHandler#submitFormVariables}, and the form handler is
- * only invoked by {@code FormService.submitTaskForm}. {@code TaskService.complete} runs
- * {@code CompleteTaskCmd}, which never touches it. That is Camunda's design rather than an
- * oversight - {@code complete} is meant to be the formless path - but the consequence is that
- * every JSON schema in an application is enforced on one route and not the other, including the
- * engine's own REST API, whose {@code POST /task/{id}/complete} maps straight onto it.
+ * <p>The native {@link CompleteTaskCmd} still performs authorization, completion,
+ * history and return-variable handling. Its task-work checks run first; validation
+ * then runs in the same command context before submitted variables are stored.
+ * This preserves completion semantics rather than rerouting through form submission.
  *
- * So a caller with access to that endpoint could submit whatever a form declares
- * {@code readOnly}, whatever it pins with {@code const}, and whatever the schema refuses under
- * {@code additionalProperties: false} - and the only defence was whatever the process's own
- * delegates happened to re-check.
- *
- * <h2>How</h2>
- *
- * The submitted variables are the argument here, which is what makes the full schema applicable
- * rather than only part of it. A task listener on {@code complete} would see the merged variable
- * scope instead and could not tell a submitted value from a process variable that was already
- * there, so it could never enforce {@code additionalProperties: false} - the clause that
- * defends a process's own identifiers from being rewritten by a completion.
- *
- * Validation is run and then the completion is delegated unchanged, rather than being routed
- * through {@code submitTaskForm}. The two are not interchangeable: submitting a form records
- * form-field history that completing does not, so re-routing would quietly change the historic
- * data every existing consumer sees.
- *
- * <h2>Scope</h2>
- *
- * Opt-in, by the same mechanism as before: {@link JsonFormsFormHandler#validate} does nothing
- * unless the user task declares a {@code validator} constraint. A process that never asked for
- * JsonForms validation completes exactly as it did.
+ * <p>Validation sees the submitted variables, not the already merged execution
+ * scope. A completion listener cannot make that distinction and consequently
+ * cannot enforce the submission's additionalProperties contract reliably.
+ * Optional resolve, BPMN error and escalation guards also validate before their native
+ * commands write variables. Each retains native lifecycle/history behavior and uses
+ * the same form schema. A payload discriminator can select ordinary conditional rules.
+ * An optional submission audit records accepted values as native task-local variables
+ * and typed JSON metadata in one reserved local variable before native lifecycle events.
+ * Auditing enables validation for all covered task commands and joins their transaction,
+ * so later failures roll it back.
+ * Tasks without a declared validator remain unchanged. Custom validators should
+ * be free of external side effects because the engine transaction can roll back.
  *
  * @see JsonFormsTaskServicePlugin
+ * @see JsonFormsFormHandler#validate
  */
 public class JsonFormsTaskService extends TaskServiceImpl {
+    private final boolean validateComplete;
+    private final boolean validateActions;
+    private final JsonFormsSubmissionAudit audit;
 
-  @Override
-  public void complete(String taskId) {
-    complete(taskId, null);
-  }
+    public JsonFormsTaskService() { this(true, false); }
 
-  @Override
-  public void complete(String taskId, Map<String, Object> variables) {
-    validateSubmission(taskId, variables);
-    super.complete(taskId, variables);
-  }
+    public JsonFormsTaskService(boolean validateComplete, boolean validateActions) {
+        this(validateComplete, validateActions, JsonFormsSubmissionAudit.DISABLED);
+    }
 
-  @Override
-  public VariableMap completeWithVariablesInReturn(String taskId, Map<String, Object> variables,
-      boolean deserializeValues) {
-    validateSubmission(taskId, variables);
-    return super.completeWithVariablesInReturn(taskId, variables, deserializeValues);
-  }
+    public JsonFormsTaskService(boolean validateComplete, boolean validateActions, JsonFormsSubmissionAudit audit) {
+        // Audited submissions must pass the declared validator on every supported path.
+        this.validateComplete = validateComplete || audit.isEnabled();
+        this.validateActions = validateActions || audit.isEnabled();
+        this.audit = audit;
+    }
 
-  /**
-   * Refuses the completion if the task carries a form the submission does not satisfy.
-   *
-   * All of it inside one command, because none of the work can be done outside one. Resolving
-   * the schema reads the deployment through {@code Context.getCommandContext()}, and the
-   * validator resolves its expression against the task's execution, which a {@code TaskEntity}
-   * only fetches through the same context. Looking the task up in a command and then validating
-   * after it returns compiles perfectly and fails with a {@code NullPointerException} the
-   * moment a task actually carries a validator.
-   *
-   * Its own command rather than part of the completion's: nothing is written here, so a refusal
-   * leaves no work to unwind, and reimplementing {@code CompleteTaskCmd} to share one command
-   * would be a far larger thing to keep correct across engine versions than a read.
-   *
-   * A task that cannot be found is left alone - {@code super.complete} is about to raise the
-   * engine's own not-found, which says it better than anything this could invent.
-   */
-  protected void validateSubmission(String taskId, Map<String, Object> variables) {
-    VariableMap submitted = variables == null ? Variables.createVariables()
-        : Variables.fromMap(variables);
+    public boolean isCompletionValidationEnabled() { return validateComplete; }
+    public boolean isActionValidationEnabled() { return validateActions; }
 
-    commandExecutor.execute(new Command<Void>() {
-      @Override
-      public Void execute(CommandContext commandContext) {
-        TaskEntity task = commandContext.getTaskManager().findTaskById(taskId);
-        if (task == null) {
-          return null;
+    @Override
+    public void complete(String taskId) {
+        complete(taskId, null);
+    }
+
+    @Override
+    public void complete(String taskId, Map<String, Object> variables) {
+        if (validateComplete) commandExecutor.execute(validatedCommand(taskId, variables, false, false));
+        else super.complete(taskId, variables);
+    }
+
+    @Override
+    public VariableMap completeWithVariablesInReturn(String taskId, Map<String, Object> variables,
+            boolean deserializeValues) {
+        return validateComplete ? commandExecutor.execute(validatedCommand(taskId, variables, true, deserializeValues))
+                : super.completeWithVariablesInReturn(taskId, variables, deserializeValues);
+    }
+
+    private CompleteTaskCmd validatedCommand(String taskId, Map<String, Object> variables,
+            boolean returnVariables, boolean deserializeValues) {
+        return new CompleteTaskCmd(taskId, variables, returnVariables, deserializeValues) {
+            @Override
+            protected void checkCompleteTask(TaskEntity task, CommandContext context) {
+                super.checkCompleteTask(task, context);
+                checkAuditVariable(task, variables);
+                validateSubmission(taskId, variables);
+                this.variables = recordSubmission(task, "complete", variables);
+            }
+        };
+    }
+
+    @Override
+    public void resolveTask(String taskId) { resolveTask(taskId, null); }
+
+    @Override
+    public void resolveTask(String taskId, Map<String, Object> variables) {
+        if (!validateActions) { super.resolveTask(taskId, variables); return; }
+        commandExecutor.execute(new ResolveTaskCmd(taskId, variables) {
+            @Override
+            protected void checkCompleteTask(TaskEntity task, CommandContext context) {
+                super.checkCompleteTask(task, context);
+                if (hasValidator(task) && task.getDelegationState() != org.camunda.bpm.engine.task.DelegationState.PENDING) {
+                    throw new org.camunda.bpm.engine.BadUserRequestException("Only a pending delegated JSON Forms task can be resolved");
+                }
+                this.variables = validateActionSubmission(task, variables, "resolve");
+            }
+        });
+    }
+
+    @Override
+    public void handleBpmnError(String taskId, String errorCode) {
+        handleBpmnError(taskId, errorCode, null, null);
+    }
+
+    @Override
+    public void handleBpmnError(String taskId, String errorCode, String errorMessage) {
+        handleBpmnError(taskId, errorCode, errorMessage, null);
+    }
+
+    @Override
+    public void handleBpmnError(String taskId, String errorCode, String errorMessage, Map<String, Object> variables) {
+        if (!validateActions) { super.handleBpmnError(taskId, errorCode, errorMessage, variables); return; }
+        commandExecutor.execute(new HandleTaskBpmnErrorCmd(taskId, errorCode, errorMessage, variables) {
+            @Override
+            public Void execute(CommandContext context) {
+                validateInput();
+                this.variables = checkAndValidateAction(context, taskId, variables, "bpmnError");
+                return super.execute(context);
+            }
+        });
+    }
+
+    @Override
+    public void handleEscalation(String taskId, String escalationCode) {
+        handleEscalation(taskId, escalationCode, null);
+    }
+
+    @Override
+    public void handleEscalation(String taskId, String escalationCode, Map<String, Object> variables) {
+        if (!validateActions) { super.handleEscalation(taskId, escalationCode, variables); return; }
+        commandExecutor.execute(new HandleTaskEscalationCmd(taskId, escalationCode, variables) {
+            @Override
+            public Void execute(CommandContext context) {
+                validateInput();
+                this.variables = checkAndValidateAction(context, taskId, variables, "bpmnEscalation");
+                return super.execute(context);
+            }
+        });
+    }
+
+    private Map<String, Object> checkAndValidateAction(CommandContext context, String taskId, Map<String, Object> variables, String action) {
+        TaskEntity task = context.getTaskManager().findTaskById(taskId);
+        if (task == null) return variables; // the native command supplies its normal not-found response
+        for (var checker : context.getProcessEngineConfiguration().getCommandCheckers()) checker.checkTaskWork(task);
+        return validateActionSubmission(task, variables, action);
+    }
+
+    private Map<String, Object> validateActionSubmission(TaskEntity task, Map<String, Object> variables, String action) {
+        if (task.getTaskDefinition() != null
+                && task.getTaskDefinition().getTaskFormHandler() instanceof JsonFormsFormHandler handler) {
+            checkAuditVariable(task, variables);
+            handler.validateAction(action, variables == null ? Variables.createVariables() : Variables.fromMap(variables), task);
+            return recordSubmission(task, action, variables);
         }
-        TaskDefinition definition = task.getTaskDefinition();
-        TaskFormHandler handler = definition == null ? null : definition.getTaskFormHandler();
+        return variables;
+    }
 
-        if (handler instanceof JsonFormsFormHandler) {
-          ((JsonFormsFormHandler) handler).validate(submitted, task);
-        }
-        return null;
-      }
-    });
-  }
+    private void checkAuditVariable(TaskEntity task, Map<String, Object> variables) {
+        if (hasValidator(task)) audit.checkReservedVariable(variables);
+    }
+
+    private Map<String, Object> recordSubmission(TaskEntity task, String action, Map<String, Object> variables) {
+        if (!hasValidator(task) || !audit.isEnabled()) return variables;
+        var prepared = audit.prepare(variables);
+        audit.record(task, action, prepared.localVariables());
+        return prepared.processVariables();
+    }
+
+    private boolean hasValidator(TaskEntity task) {
+        return task.getTaskDefinition() != null
+                && task.getTaskDefinition().getTaskFormHandler() instanceof JsonFormsFormHandler handler
+                && handler.hasValidator();
+    }
+
+    /** Retained extension hook. Nested execution joins the completion's command context. */
+    protected void validateSubmission(String taskId, Map<String, Object> variables) {
+        VariableMap submitted = variables == null ? Variables.createVariables() : Variables.fromMap(variables);
+        commandExecutor.execute(context -> {
+            TaskEntity task = context.getTaskManager().findTaskById(taskId);
+            if (task != null && task.getTaskDefinition() != null
+                    && task.getTaskDefinition().getTaskFormHandler() instanceof JsonFormsFormHandler handler) {
+                handler.validate(submitted, task);
+            }
+            return null;
+        });
+    }
 }

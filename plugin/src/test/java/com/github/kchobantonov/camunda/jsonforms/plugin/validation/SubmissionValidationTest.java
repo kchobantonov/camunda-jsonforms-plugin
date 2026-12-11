@@ -1,6 +1,10 @@
 package com.github.kchobantonov.camunda.jsonforms.plugin.validation;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -19,6 +23,18 @@ import com.github.kchobantonov.camunda.jsonforms.plugin.JsonFormsValidatorExcept
 
 class SubmissionValidationTest {
     @Test
+    void loanPictureAcceptsTheDataUriProducedByTheFilePicker() throws Exception {
+        String schema = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "../demo/src/main/resources/processes/Loan/RequestLoan.schema.json"));
+        Validator validator = new Validator(schema, false);
+        assertTrue(validator.submit(Map.of(
+                "action", "submit-no-file",
+                "loanRequest", Map.of("name", "Demo", "amount", 100,
+                        "loanStartDate", "2026-12-10", "loanEndDate", "2026-12-11",
+                        "picture", "data:image/png;base64,iVBORw=="))));
+    }
+
+    @Test
     void requiredAndAdditionalPropertyErrorsCarryAjvParameters() {
         Validator validator = new Validator("""
                 {"type":"object","required":["a/b~c"],"additionalProperties":false}
@@ -35,7 +51,7 @@ class SubmissionValidationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"x\":1,\"x\":2}", "{} {}", "[] trailing", " "})
+    @ValueSource(strings = { "{\"x\":1,\"x\":2}", "{} {}", "[] trailing", " " })
     void malformedSerializedValuesAreFieldErrors(String json) {
         Validator validator = new Validator("{}", false);
         var value = Variables.serializedObjectValue(json)
@@ -48,12 +64,12 @@ class SubmissionValidationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "{\"type\":[\"string\",\"null\"]}",
-        "{\"enum\":[null,\"value\"]}",
-        "{\"const\":null}",
-        "{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}",
-        "{\"$ref\":\"#/definitions/nullable\"}",
-        "{\"allOf\":[{\"type\":[\"string\",\"null\"]}]}"
+            "{\"type\":[\"string\",\"null\"]}",
+            "{\"enum\":[null,\"value\"]}",
+            "{\"const\":null}",
+            "{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}",
+            "{\"$ref\":\"#/definitions/nullable\"}",
+            "{\"allOf\":[{\"type\":[\"string\",\"null\"]}]}"
     })
     void explicitlyNullableRequiredPropertiesKeepJavaNull(String property) {
         Validator validator = new Validator("""
@@ -67,7 +83,8 @@ class SubmissionValidationTest {
     void nullOmissionAndIntersectingConstraintsAreStillEnforced() {
         Validator optional = new Validator("{\"properties\":{\"sample\":{\"type\":\"string\"}}}", false);
         assertTrue(optional.submit(Collections.singletonMap("sample", null)));
-        Validator required = new Validator("{\"required\":[\"sample\"],\"properties\":{\"sample\":{\"type\":\"string\"}}}", false);
+        Validator required = new Validator(
+                "{\"required\":[\"sample\"],\"properties\":{\"sample\":{\"type\":\"string\"}}}", false);
         assertThrows(JsonFormsValidatorException.class,
                 () -> required.submit(Collections.singletonMap("sample", null)));
         Validator conflict = new Validator("""
@@ -83,10 +100,17 @@ class SubmissionValidationTest {
                 {"definitions":{"file":{"type":["string","null"],"format":"binary"}},
                  "required":["sample"],"properties":{"sample":{"$ref":"#/definitions/file"}}}
                 """, true);
-        InputStream stream = new ByteArrayInputStream(new byte[]{1, 2, 3}) {
-            @Override public synchronized int read() { fail("Validation consumed the file"); return -1; }
-            @Override public synchronized int read(byte[] b, int off, int len) {
-                fail("Validation consumed the file"); return -1;
+        InputStream stream = new ByteArrayInputStream(new byte[] { 1, 2, 3 }) {
+            @Override
+            public synchronized int read() {
+                fail("Validation consumed the file");
+                return -1;
+            }
+
+            @Override
+            public synchronized int read(byte[] b, int off, int len) {
+                fail("Validation consumed the file");
+                return -1;
             }
         };
         assertTrue(validator.submit(Map.of("sample", stream)));
@@ -94,7 +118,8 @@ class SubmissionValidationTest {
         assertThrows(JsonFormsValidatorException.class,
                 () -> validator.submit(Map.of("sample", 42)));
         assertEquals(1, validator.loads);
-        Validator wrongType = new Validator("{\"properties\":{\"sample\":{\"type\":\"object\",\"format\":\"binary\"}}}", false);
+        Validator wrongType = new Validator("{\"properties\":{\"sample\":{\"type\":\"object\",\"format\":\"binary\"}}}",
+                false);
         assertThrows(JsonFormsValidatorException.class, () -> wrongType.submit(Map.of("sample", stream)));
     }
 
@@ -113,21 +138,178 @@ class SubmissionValidationTest {
         assertThrows(JsonFormsValidatorException.class, () -> path.submit(Map.of("sample", 1)));
     }
 
+    @Test
+    void requestLocaleIsPerValidationAndNeverFallsBackToJvmLanguage() {
+        java.util.Locale previous = java.util.Locale.getDefault();
+        var context = org.springframework.context.i18n.LocaleContextHolder.getLocaleContext();
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMAN);
+            Validator validator = new Validator("{\"required\":[\"label\"]}", true);
+            org.springframework.context.i18n.LocaleContextHolder.setLocale(java.util.Locale.forLanguageTag("bg"));
+            var bulgarian = assertThrows(JsonFormsValidatorException.class, () -> validator.submit(Map.of()));
+            assertTrue(bulgarian.getMessage().contains("задължителното"));
+            org.springframework.context.i18n.LocaleContextHolder.resetLocaleContext();
+            var english = assertThrows(JsonFormsValidatorException.class, () -> validator.submit(Map.of()));
+            assertTrue(english.getMessage().contains("required property"));
+            org.springframework.context.i18n.LocaleContextHolder.setLocale(java.util.Locale.forLanguageTag("zz"));
+            assertTrue(assertThrows(JsonFormsValidatorException.class, () -> validator.submit(Map.of()))
+                    .getMessage().contains("required property"));
+            assertEquals(1, validator.loads, "A cached schema must not cache the caller's locale");
+        } finally {
+            java.util.Locale.setDefault(previous);
+            org.springframework.context.i18n.LocaleContextHolder.setLocaleContext(context);
+        }
+    }
+
+    @Test
+    void bulgarianBundleHasEveryLibraryMessage() throws Exception {
+        java.util.Properties base = new java.util.Properties();
+        java.util.Properties translated = new java.util.Properties();
+        try (var input = getClass().getResourceAsStream("/jsv-messages.properties")) {
+            base.load(input);
+        }
+        try (var input = new java.io.InputStreamReader(getClass().getResourceAsStream("/jsv-messages_bg.properties"),
+                StandardCharsets.UTF_8)) {
+            translated.load(input);
+        }
+        assertEquals(base.stringPropertyNames(), translated.stringPropertyNames());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "https://json-schema.org/draft/2019-09/schema",
+            "https://json-schema.org/draft/2020-12/schema" })
+    void modernDraftsEnforceTheirKeywordsAndAccessAnnotations(String dialect) {
+        Validator validator = new Validator(
+                """
+                        {"$schema":"%s","type":"object","$defs":{"label":{"type":"string"}},
+                         "properties":{"sample":{"$ref":"#/$defs/label"},"editable":{"readOnly":false},"fixed":{"readOnly":true}},
+                         "dependentRequired":{"sample":["editable"]},"unevaluatedProperties":false}
+                        """
+                        .formatted(dialect),
+                false);
+        assertTrue(validator.submit(Map.of("sample", "valid", "editable", "yes")));
+        assertThrows(JsonFormsValidatorException.class, () -> validator.submit(Map.of("sample", "valid")));
+        assertThrows(JsonFormsValidatorException.class, () -> validator.submit(Map.of("extra", true)));
+        assertThrows(JsonFormsValidatorException.class, () -> validator.submit(Map.of("fixed", "changed")));
+    }
+
+    @Test
+    void missingSchemaPolicyCanBeStrictWithoutChangingItsDefault() {
+        for (boolean strict : new boolean[] { false, true }) {
+            var validator = new DefaultJsonFormsValidator(null, strict) {
+                @Override
+                protected String getFormKey(VariableScope scope) {
+                    return "embedded:app:webjars/forms/jsonforms.html?deployment=missing";
+                }
+
+                @Override
+                protected String getDeploymentId(VariableScope scope) {
+                    return "test";
+                }
+
+                @Override
+                protected InputStream getSchema(String formKey, String deploymentId) {
+                    return null;
+                }
+            };
+            if (strict)
+                assertThrows(org.camunda.bpm.engine.ProcessEngineException.class,
+                        () -> validator.validate(Map.of(), (VariableScope) null));
+            else
+                assertTrue(validator.validate(Map.of(), (VariableScope) null));
+        }
+    }
+
+    @Test
+    void explicitNullCannotCreateUndeclaredVariablesOrClearReadOnlyVariables() {
+        Validator validator = new Validator("""
+                {"definitions":{"locked":{"type":"string","readOnly":true}},
+                 "properties":{"editable":{"type":"string"},"locked":{"$ref":"#/definitions/locked"}},
+                 "additionalProperties":false}
+                """, false);
+        assertTrue(validator.submit(Collections.singletonMap("editable", null)));
+        assertThrows(JsonFormsValidatorException.class,
+                () -> validator.submit(Collections.singletonMap("unknown", null)));
+        assertThrows(JsonFormsValidatorException.class,
+                () -> validator.submit(Collections.singletonMap("locked", null)));
+        Validator conditional = new Validator("""
+                {"properties":{"mode":{},"value":{"type":"string"}},
+                 "if":{"properties":{"mode":{"const":"locked"}}},
+                 "then":{"properties":{"value":{"readOnly":true}}}}
+                """, false);
+        var input = new java.util.HashMap<String, Object>();
+        input.put("mode", "locked");
+        input.put("value", null);
+        assertThrows(JsonFormsValidatorException.class, () -> conditional.submit(input));
+    }
+
+    @Test
+    void allActionsUseTheSameSchemaAndItsPayloadDiscriminator() {
+        Validator validator = new Validator(
+                """
+                        {"type":"object","required":["intent"],
+                         "properties":{"intent":{"enum":["complete","escalate"]},"approval":{"type":"boolean"},"reason":{"$ref":"#/definitions/reason"}},
+                         "additionalProperties":false,"definitions":{"reason":{"type":"string","minLength":5}},
+                         "if":{"properties":{"intent":{"const":"escalate"}}},
+                         "then":{"required":["reason"]},"else":{"required":["approval"]}}
+                        """,
+                true);
+        for (String action : java.util.List.of("resolve", "bpmnError", "bpmnEscalation")) {
+            assertTrue(validator.validateAction(action, Map.of("intent", "escalate", "reason", "Valid reason"), null));
+            assertTrue(validator.validateAction(action, Map.of("intent", "complete", "approval", true), null));
+            assertThrows(JsonFormsValidatorException.class,
+                    () -> validator.validateAction(action, Map.of("intent", "escalate"), null));
+            assertThrows(JsonFormsValidatorException.class,
+                    () -> validator.validateAction(action, Map.of("intent", "escalate", "reason", "x"), null));
+            assertThrows(JsonFormsValidatorException.class, () -> validator.validateAction(action,
+                    Map.of("intent", "escalate", "reason", "Valid reason", "injected", true), null));
+            assertThrows(JsonFormsValidatorException.class,
+                    () -> validator.validateAction(action, Collections.singletonMap("injected", null), null));
+            assertThrows(JsonFormsValidatorException.class, () -> validator.validateAction(action, Map.of(), null));
+        }
+        assertTrue(validator.submit(Map.of("intent", "escalate", "reason", "Valid reason")));
+        assertTrue(validator.submit(Map.of("intent", "complete", "approval", true)));
+        assertEquals(1, validator.loads);
+    }
+
     private static class Validator extends DefaultJsonFormsValidator {
         String schema;
         String deployment = "test";
         final boolean cached;
         int loads;
 
-        Validator(String schema, boolean cached) { super(null); this.schema = schema; this.cached = cached; }
-        boolean submit(Map<String, Object> values) { return validate(values, (VariableScope) null); }
-        @Override protected String getFormKey(VariableScope scope) {
-            return "embedded:app:webjars/forms/jsonforms.html?" + (cached ? "deployment=forms/Test" : "path=/forms/Test");
+        Validator(String schema, boolean cached) {
+            super(null);
+            this.schema = schema;
+            this.cached = cached;
         }
-        @Override protected String getDeploymentId(VariableScope scope) { return deployment; }
-        @Override protected InputStream getSchema(String formKey, String deploymentId) {
+
+        boolean submit(Map<String, Object> values) {
+            return validate(values, (VariableScope) null);
+        }
+
+        @Override
+        protected String getFormKey(VariableScope scope) {
+            return "embedded:app:webjars/forms/jsonforms.html?"
+                    + (cached ? "deployment=forms/Test" : "path=/forms/Test");
+        }
+
+        @Override
+        protected String getDeploymentId(VariableScope scope) {
+            return deployment;
+        }
+
+        @Override
+        protected InputStream getSchema(String formKey, String deploymentId) {
             loads++;
             return new ByteArrayInputStream(schema.getBytes(StandardCharsets.UTF_8));
         }
     }
+
+    @org.junit.jupiter.api.Test
+    void defaultSchemaLoadingDoesNotEnableRemoteResources() {
+        org.junit.jupiter.api.Assertions
+                .assertTrue(JsonFormsSchemaValidation.registry().getSchemaLoader().getResourceLoaders().isEmpty());
+    }
+
 }

@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.52.0",
+  "supportEntry": [
+    "scripts/*.mjs",
+    "packages/camunda-jsonforms-ui/component-build.ts",
+    "packages/camunda-jsonforms-ui/svelte.config.js",
+    "packages/camunda-jsonforms-ui/types/index.d.ts"
+  ],
+  "publicPackages": [
+    "@chobantonov/camunda-jsonforms",
+    "camunda-jsonforms-form",
+    "camunda-jsonforms-workflow"
+  ],
+  "ignorePatterns": [
+    "node/**",
+    "packages/*/lib/**",
+    ".local-renderers/**",
+    ".artifacts/**",
+    ".fallow/**",
+    ".pnpm-store/**"
+  ],
+  "rules": {
+    "unused-files": "error",
+    "unused-exports": "error",
+    "unused-types": "error",
+    "unused-dependencies": "error",
+    "unresolved-imports": "error",
+    "unlisted-dependencies": "error",
+    "circular-dependencies": "error",
+    "unused-dev-dependencies": "warn",
+    "unused-catalog-entries": "warn",
+    "boundary-violation": "off",
+    "policy-violation": "off"
+  },
+  "ignoreFindings": ["packages/camunda-jsonforms-ui/src/lib/components/ui/**"],
+  "duplicates": {
+    "ignore": ["packages/camunda-jsonforms-ui/src/lib/components/ui/**"]
+  },
+  "health": {
+    "ignore": ["packages/camunda-jsonforms-ui/src/lib/components/ui/**"]
+  }
+}
