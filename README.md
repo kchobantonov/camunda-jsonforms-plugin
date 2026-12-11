@@ -7,6 +7,16 @@ workflow element for standalone pages. See [UI development and packaging](plugin
 and the [migration specification](docs/form-validation-and-webcomponents-spec.md).
 The Java demo includes `/workflow/`, with four public/secured workflows and live appearance settings.
 
+## Cockpit demo
+
+Start a process from its JSON Forms tab, complete parallel user tasks, and confirm
+the outcome directly in Camunda Cockpit.
+
+[![JSON Forms in Camunda Cockpit: start a process and complete its user tasks](docs/media/jsonforms-cockpit-demo.gif)](docs/media/jsonforms-cockpit-demo.webm)
+
+[Watch the full video (37 seconds)](docs/media/jsonforms-cockpit-demo.webm) ·
+[Run the demo locally](demo/README.md)
+
 ## Documentation and subprojects
 
 Start with the server guide when adding JSON Forms to a Camunda application, or
