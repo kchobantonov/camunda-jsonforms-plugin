@@ -13,6 +13,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 function fixture(definition = false) {
+  const activityTree = {
+    childActivityInstances: [{ id: 'last-task' }],
+    childTransitionInstances: [{ id: 'transition' }],
+  };
+  const scope = {
+    processInstance: { definitionId: 'definition' },
+    processData: {
+      $providers: { get: vi.fn(() => ({ get: () => activityTree })) },
+      changed: vi.fn(),
+      set: vi.fn(() => {
+        throw new Error('[dataDepend] Cannot set value, was using factory');
+      }),
+    },
+    $evalAsync: vi.fn((run: () => void) => run()),
+  };
   registerFormElement();
   const engine = { active: ['a', 'b'], suspended: false, ended: false };
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -27,10 +42,8 @@ function fixture(definition = false) {
     if (url.endsWith('/process-definition/definition')) return Response.json({ id: 'definition' });
     if (url.includes('/history/'))
       return Response.json({ endTime: '2026-01-01', state: 'COMPLETED' });
-    if (url.endsWith('/process-instance/instance'))
-      return engine.ended
-        ? new Response('{}', { status: 404 })
-        : Response.json({ id: 'instance', suspended: engine.suspended });
+    if (url.includes('/process-instance?processInstanceIds='))
+      return Response.json(engine.ended ? [] : [{ id: 'instance', suspended: engine.suspended }]);
     if (url.includes('/task?'))
       return Response.json(
         engine.active.map((id) => ({
@@ -69,13 +82,17 @@ function fixture(definition = false) {
   const style = document.createElement('style');
   style.textContent = cockpitCss;
   document.body.append(style);
-  dispose = createRenderer(async () => ({}))(node, {
-    api: { engineApi: '/engine-rest', CSRFToken: 'token' },
-    ...(definition ? { processDefinitionId: 'definition' } : { processInstanceId: 'instance' }),
-  });
+  dispose = createRenderer(async () => ({}))(
+    node,
+    {
+      api: { engineApi: '/engine-rest', CSRFToken: 'token' },
+      ...(definition ? { processDefinitionId: 'definition' } : { processInstanceId: 'instance' }),
+    },
+    scope,
+  );
   const root = () => node.firstElementChild!;
   const overlay = () => document.querySelector('[data-jsonforms-cockpit-overlay]')!;
-  return { engine, fetch, node, root, overlay };
+  return { engine, fetch, node, root, overlay, scope, activityTree };
 }
 it('keeps the JSON Forms tab labels and opens start forms only on demand in a Cockpit drawer', async () => {
   expect(plugins.map((plugin) => plugin.properties.label)).toEqual(['JSON Forms', 'JSON Forms']);
@@ -117,6 +134,8 @@ it('keeps the JSON Forms tab labels and opens start forms only on demand in a Co
     '#/process-instance/started/runtime',
   );
   expect(f.fetch.mock.calls.filter(([, init]) => init?.method === 'post')).toHaveLength(1);
+  expect(f.scope.processData.changed).not.toHaveBeenCalled();
+  expect(f.scope.processData.set).not.toHaveBeenCalled();
 });
 it('lists parallel tasks, opens the selected task, then refreshes after acceptance', async () => {
   const f = fixture();
@@ -155,6 +174,8 @@ it('closes a stale task form and refreshes the list without submitting another t
   expect(f.root().textContent).toContain('Task b');
   expect(f.overlay().querySelector('camunda-jsonforms-form')).toBeNull();
   expect(f.fetch.mock.calls.some(([, init]) => init?.method === 'post')).toBe(false);
+  expect(f.scope.processData.changed).not.toHaveBeenCalled();
+  expect(f.scope.processData.set).not.toHaveBeenCalled();
 });
 it('refreshes suspension and completion states without mounting a form', async () => {
   const f = fixture();
@@ -249,4 +270,35 @@ it('keeps the host drawer open during submission and closes safely after a known
   await expect.element(page.getByRole('textbox').first()).toBeVisible();
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   expect(f.overlay().querySelector('camunda-jsonforms-form')).toBeNull();
+});
+
+it('refreshes Cockpit token data after accepted tasks and clears it after final completion', async () => {
+  const f = fixture();
+  const { scope } = f;
+  await expect
+    .element(page.getByRole('button', { name: 'Open form', exact: true }).first())
+    .toBeVisible();
+  expect(scope.processData.changed).not.toHaveBeenCalled();
+  await page.getByRole('button', { name: 'Open form', exact: true }).first().click();
+  await expect.element(page.getByRole('textbox').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Submit form', exact: true }).click();
+  await vi.waitFor(() =>
+    expect(scope.processData.changed).toHaveBeenCalledWith('activityInstances'),
+  );
+  expect(scope.processData.changed).toHaveBeenCalledTimes(1);
+  await page.getByRole('button', { name: 'Open form', exact: true }).click();
+  await expect.element(page.getByRole('textbox').first()).toBeVisible();
+  f.engine.ended = true;
+  await page.getByRole('button', { name: 'Submit form', exact: true }).click();
+  await vi.waitFor(() =>
+    expect(scope.processData.changed).toHaveBeenCalledWith('activityInstanceTree'),
+  );
+  expect(scope.processData.set).not.toHaveBeenCalled();
+  expect(scope.processData.$providers.get).toHaveBeenCalledWith('activityInstances');
+  expect(f.activityTree.childActivityInstances).toEqual([]);
+  expect(f.activityTree.childTransitionInstances).toEqual([]);
+  expect(
+    f.fetch.mock.calls.some(([url]) => String(url) === '/engine-rest/process-instance/instance'),
+  ).toBe(false);
+  expect(f.root().textContent).toContain('Process completed.');
 });

@@ -105,6 +105,7 @@ export function createRenderer(
   const render = function (
     node,
     { api, processDefinitionId, processInstanceId },
+    scope,
   ) {
     render.unmount();
     let disposed = false;
@@ -167,12 +168,28 @@ export function createRenderer(
                   : undefined,
               });
             }
-            void refresh();
+            void refresh(true);
           },
         });
       },
     );
-    async function refresh() {
+    function refreshDiagram(completed = false) {
+      if (!scope?.processData || !scope.$evalAsync) return;
+      scope.$evalAsync(() => {
+        if (disposed) return;
+        if (completed) {
+          // Cockpit decorates the cached activity tree in place. Clear its
+          // children and rebuild the derived tree/maps without reloading the
+          // runtime endpoint, which no longer exists after completion.
+          const tree = scope.processData.$providers.get("activityInstances").get();
+          if (!tree) return;
+          tree.childActivityInstances = [];
+          tree.childTransitionInstances = [];
+          scope.processData.changed("activityInstanceTree");
+        } else scope.processData.changed("activityInstances");
+      });
+    }
+    async function refresh(updateDiagram = false) {
       const token = ++revision;
       try {
         await ready;
@@ -192,13 +209,15 @@ export function createRenderer(
           });
           return;
         }
-        let instance;
-        try {
-          instance = await json(
-            `/process-instance/${encodeURIComponent(processInstanceId)}`,
-          );
-        } catch (error) {
-          if (error.status !== 404) throw error;
+        const instances = await json(
+          `/process-instance?processInstanceIds=${encodeURIComponent(processInstanceId)}`,
+        );
+        if (!Array.isArray(instances))
+          throw Object.assign(new Error(hostMessage(locale, "invalidResponse")), {
+            messageKey: "invalidResponse",
+          });
+        const instance = instances[0];
+        if (!instance) {
           const history = await json(
             `/history/process-instance/${encodeURIComponent(processInstanceId)}`,
           ).catch(() => undefined);
@@ -208,6 +227,7 @@ export function createRenderer(
             tasks: [],
             status: history?.endTime ? "completed" : "unavailable",
           });
+          if (updateDiagram === true && history?.endTime) refreshDiagram(true);
           return;
         }
         if (instance.suspended) {
@@ -244,6 +264,7 @@ export function createRenderer(
           tasks: supported,
           status: supported.length ? "" : "noTasks",
         });
+        if (updateDiagram === true) refreshDiagram();
       } catch (error) {
         if (disposed || token !== revision) return;
         if (view)

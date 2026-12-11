@@ -1,6 +1,6 @@
 <script lang="ts">
   import { JsonForms, createAjv } from '@chobantonov/jsonforms-svelte-extended';
-  import { createCatalogTranslator } from '@chobantonov/jsonforms-svelte-renderer-common';
+  import { createFormTranslator } from './form-i18n';
   import {
     shadcnRenderers,
     shadcnCells,
@@ -43,7 +43,7 @@
   const cells = [...shadcnCells, ...shadcnExtendedCells];
   const i18n = $derived({
     locale: options.locale ?? 'en',
-    translate: createCatalogTranslator(
+    translate: createFormTranslator(
       options.locale ?? 'en',
       controller.workflow
         ? mergeConfiguration(model.form?.translations, options.translations)
@@ -192,7 +192,7 @@
             config={effectiveConfig}
             i18n={{
               locale: options.locale ?? 'en',
-              translate: createCatalogTranslator(
+              translate: createFormTranslator(
                 options.locale ?? 'en',
                 controller.workflow
                   ? options.errorUimodel.translations

@@ -53,7 +53,7 @@
           form.customStyle = ':host { font-family: ' + getComputedStyle(document.body).fontFamily + '; }';
           // Deployed demo templates are trusted application content; generic elements stay opt-in.
           var moduleScript = Array.from(document.scripts).find(function (script) { return script.src.endsWith('/camunda-jsonforms-form.js'); });
-          var configUrl = moduleScript ? new URL('./config.json', moduleScript.src) : new URL('../scripts/jsonforms/config.json', location.href);
+          var configUrl = moduleScript ? new URL('../config.json', moduleScript.src) : new URL('../scripts/jsonforms/config.json', location.href);
           var response = await fetch(configUrl, {credentials:'same-origin', cache:'no-store'});
           if (!response.ok && response.status !== 404) throw Object.assign(new Error('JSON Forms'), {messageKey:'configurationFailed', status:response.status});
           var settings = response.ok ? await response.json() : {};

@@ -23,7 +23,7 @@ import type { ErrorObject } from 'ajv';
 import isEqual from 'lodash/isEqual';
 import { createAjv } from '@chobantonov/jsonforms-svelte-extended';
 import { tick } from 'svelte';
-import { createCatalogTranslator } from '@chobantonov/jsonforms-svelte-renderer-common';
+import { createFormTranslator } from './form-i18n';
 
 export interface ErrorUimodel {
   schema?: any;
@@ -174,7 +174,7 @@ export function createController(host: HTMLElement, workflow: boolean) {
     state.ajv = createAjv(
       () => ({
         locale: state.options.locale ?? 'en',
-        translate: createCatalogTranslator(
+        translate: createFormTranslator(
           state.options.locale ?? 'en',
           workflow
             ? state.form?.translations

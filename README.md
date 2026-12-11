@@ -17,6 +17,16 @@ the outcome directly in Camunda Cockpit.
 [Watch the full video (37 seconds)](docs/media/jsonforms-cockpit-demo.webm) ·
 [Run the demo locally](demo/README.md)
 
+## Tasklist demo
+
+Start a process with its JSON Forms start form, claim the parallel user tasks,
+and complete the final confirmation directly in Camunda Tasklist.
+
+[![JSON Forms in Camunda Tasklist: start a process, claim tasks and complete their forms](docs/media/jsonforms-tasklist-demo.gif)](docs/media/jsonforms-tasklist-demo.webm)
+
+[Watch the full video (36 seconds)](docs/media/jsonforms-tasklist-demo.webm) ·
+[Run the demo locally](demo/README.md)
+
 ## Documentation and subprojects
 
 Start with the server guide when adding JSON Forms to a Camunda application, or

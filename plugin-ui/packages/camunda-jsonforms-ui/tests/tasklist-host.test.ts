@@ -6,6 +6,7 @@ afterEach(() => {
 });
 it('waits for upgrade, merges server config and navigates only after accepted submission', async () => {
   document.body.innerHTML =
+    '<script type="application/json" src="/custom/camunda/app/tasklist/scripts/jsonforms/form/camunda-jsonforms-form.js"></script>' +
     '<form id="task-form-camunda-jsonforms-form"><camunda-jsonforms-form id="camunda-jsonforms-form"></camunda-jsonforms-form></form>';
   const form = document.getElementById('camunda-jsonforms-form') as any;
   let loaded!: () => void;
@@ -56,6 +57,9 @@ it('waits for upgrade, merges server config and navigates only after accepted su
   customElements.define('camunda-jsonforms-form', FormStub);
   await vi.waitFor(() => expect(form.taskId).toBe('task'));
   expect(form.locale).toBe('de');
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe(
+    location.origin + '/custom/camunda/app/tasklist/scripts/jsonforms/config.json',
+  );
   const requestCount = vi.mocked(fetch).mock.calls.length;
   locale = 'en';
   listeners.$translateChangeSuccess();
