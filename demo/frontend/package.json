@@ -8,9 +8,13 @@
     "test:integration": "node tests/smoke-demo.mjs",
     "lint": "vp lint .",
     "format": "vp fmt .",
-    "test:workflow": "node tests/workflow-launcher.mjs"
+    "test:workflow": "node tests/workflow-launcher.mjs",
+    "check-format": "vp fmt --check .",
+    "fallow:check": "fallow dead-code --fail-on-issues"
   },
   "devDependencies": {
+    "@chobantonov/camunda-jsonforms-svelte-shadcn-workflow-webcomponent": "link:../../plugin-ui/packages/camunda-jsonforms-workflow",
+    "fallow": "3.52.0",
     "playwright": "^1.65.2",
     "typescript": "~6.0.3",
     "vite-plus": "1.8.0"

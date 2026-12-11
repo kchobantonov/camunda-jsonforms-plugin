@@ -1,9 +1,8 @@
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
-    <groupId>com.github.kchobantonov</groupId>
+    <groupId>io.github.kchobantonov</groupId>
     <artifactId>camunda-jsonforms-plugin-parent</artifactId>
     <version>0.0.1-SNAPSHOT</version>
   </parent>
@@ -30,7 +29,7 @@
     </dependency>
 
     <dependency>
-      <groupId>com.github.kchobantonov</groupId>
+      <groupId>io.github.kchobantonov</groupId>
       <artifactId>camunda-jsonforms-plugin</artifactId>
       <version>0.0.1-SNAPSHOT</version>
     </dependency>
@@ -107,43 +106,75 @@
         <executions>
           <execution>
             <id>install-demo-node-and-pnpm</id>
-            <phase>initialize</phase>
             <goals>
               <goal>install-node-and-pnpm</goal>
             </goals>
+            <phase>initialize</phase>
           </execution>
           <execution>
             <id>install-demo-host</id>
-            <phase>generate-resources</phase>
             <goals>
               <goal>pnpm</goal>
             </goals>
+            <phase>generate-resources</phase>
             <configuration>
               <arguments>install --frozen-lockfile</arguments>
             </configuration>
           </execution>
           <execution>
             <id>build-demo-host</id>
-            <phase>generate-resources</phase>
             <goals>
               <goal>pnpm</goal>
             </goals>
+            <phase>generate-resources</phase>
             <configuration>
               <arguments>build</arguments>
             </configuration>
           </execution>
+          <execution>
+            <id>demo-lint</id>
+            <goals>
+              <goal>pnpm</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <arguments>lint</arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>demo-check-format</id>
+            <goals>
+              <goal>pnpm</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <arguments>check-format</arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>demo-fallow:check</id>
+            <goals>
+              <goal>pnpm</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <arguments>fallow:check</arguments>
+            </configuration>
+          </execution>
+
         </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-resources-plugin</artifactId>
+        <version>3.3.1</version>
         <executions>
           <execution>
             <id>copy-demo-host-js</id>
-            <phase>process-resources</phase>
             <goals>
               <goal>copy-resources</goal>
             </goals>
+            <phase>process-resources</phase>
             <configuration>
               <outputDirectory>${project.build.outputDirectory}/static/workflow</outputDirectory>
               <resources>
@@ -156,10 +187,10 @@
           </execution>
           <execution>
             <id>copy-workflow-component</id>
-            <phase>process-resources</phase>
             <goals>
               <goal>copy-resources</goal>
             </goals>
+            <phase>process-resources</phase>
             <configuration>
               <outputDirectory>${project.build.outputDirectory}/static/workflow/component</outputDirectory>
               <resources>
@@ -184,10 +215,10 @@
         <executions>
           <execution>
             <id>copy</id>
-            <phase>process-resources</phase>
             <goals>
               <goal>copy</goal>
             </goals>
+            <phase>process-resources</phase>
             <configuration>
               <artifactItems>
                 <artifactItem>

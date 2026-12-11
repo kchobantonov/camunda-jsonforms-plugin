@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { unzipSync } from 'fflate';
 
-const pluginPackage = 'com.github.kchobantonov.camunda.jsonforms.plugin.';
+const pluginPackage = 'io.github.kchobantonov.camunda.jsonforms.plugin.';
 const elements = (node) => Array.from(node.childNodes).filter((child) => child.nodeType === 1);
 const children = (node, name) =>
   elements(node).filter(
@@ -56,7 +56,7 @@ function localeFilter(root, pattern) {
   add(
     filter,
     'filter-class',
-    'com.github.kchobantonov.camunda.jsonforms.spring.JsonFormsLocaleFilter',
+    'io.github.kchobantonov.camunda.jsonforms.spring.JsonFormsLocaleFilter',
   );
   const mapping = add(root, 'filter-mapping');
   add(mapping, 'filter-name', 'jsonforms-locale');

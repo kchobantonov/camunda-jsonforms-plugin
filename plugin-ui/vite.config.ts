@@ -2,6 +2,7 @@ import { defineConfig } from 'vite-plus';
 const generated = [
   '**/node_modules/**',
   '**/dist/**',
+  '**/coverage/**',
   'packages/*/lib/**',
   'node/**',
   '.local-renderers/**',

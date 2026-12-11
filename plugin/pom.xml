@@ -1,9 +1,8 @@
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
-    <groupId>com.github.kchobantonov</groupId>
+    <groupId>io.github.kchobantonov</groupId>
     <artifactId>camunda-jsonforms-plugin-parent</artifactId>
     <version>0.0.1-SNAPSHOT</version>
   </parent>
@@ -56,9 +55,9 @@
     </dependency>
 
     <dependency>
-      <groupId>com.github.kchobantonov</groupId>
+      <groupId>io.github.kchobantonov</groupId>
       <artifactId>plugin-ui</artifactId>
-      <version>0.0.1-SNAPSHOT</version>
+      <version>${project.version}</version>
       <type>pom</type>
     </dependency>
 
@@ -104,16 +103,17 @@
     </dependency>
   </dependencies>
 
-
   <build>
     <testResources>
       <testResource>
         <directory>src/test/resources</directory>
       </testResource>
       <testResource>
-        <directory>../plugin-ui/packages/camunda/spec</directory>
         <targetPath>variable-spec</targetPath>
-        <includes><include>variable-mapping.json</include></includes>
+        <directory>../plugin-ui/packages/camunda/spec</directory>
+        <includes>
+          <include>variable-mapping.json</include>
+        </includes>
       </testResource>
     </testResources>
     <plugins>
@@ -134,13 +134,14 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-resources-plugin</artifactId>
+        <version>3.3.1</version>
         <executions>
           <execution>
             <id>Copy frontend JS files to target</id>
-            <phase>process-resources</phase>
             <goals>
               <goal>copy-resources</goal>
             </goals>
+            <phase>process-resources</phase>
             <configuration>
               <outputDirectory>${basedir}/target/classes/${frontend.target.path}/scripts/jsonforms/form</outputDirectory>
               <resources>
@@ -156,22 +157,75 @@
           </execution>
           <execution>
             <id>Copy workflow component distribution</id>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
             <phase>process-resources</phase>
-            <goals><goal>copy-resources</goal></goals>
             <configuration>
               <outputDirectory>${basedir}/target/classes/${frontend.target.path}/scripts/jsonforms/workflow</outputDirectory>
-              <resources><resource><directory>${basedir}/${frontend.working.directory}/packages/camunda-jsonforms-workflow/dist/</directory><filtering>false</filtering></resource></resources>
+              <resources>
+                <resource>
+                  <directory>${basedir}/${frontend.working.directory}/packages/camunda-jsonforms-workflow/dist/</directory>
+                  <filtering>false</filtering>
+                </resource>
+              </resources>
             </configuration>
           </execution>
           <execution>
             <id>Copy frontend distribution to Cockpit plugin</id>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
             <phase>process-resources</phase>
-            <goals><goal>copy-resources</goal></goals>
             <configuration>
               <outputDirectory>${basedir}/target/classes/plugin-webapp/jsonforms/app/ui</outputDirectory>
-              <resources><resource><directory>${basedir}/${frontend.camunda.build.path}/</directory><filtering>false</filtering></resource></resources>
+              <resources>
+                <resource>
+                  <directory>${basedir}/${frontend.camunda.build.path}/</directory>
+                  <filtering>false</filtering>
+                </resource>
+              </resources>
             </configuration>
           </execution>
+          <execution>
+            <id>copy-project-license</id>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <phase>process-resources</phase>
+            <configuration>
+              <outputDirectory>${project.build.outputDirectory}/META-INF</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/..</directory>
+                  <includes>
+                    <include>LICENSE</include>
+                  </includes>
+                  <filtering>false</filtering>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+          <execution>
+            <id>copy-ui-license-notices</id>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <phase>process-resources</phase>
+            <configuration>
+              <outputDirectory>${project.build.outputDirectory}/META-INF/licenses/ui</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/../plugin-ui/packages/camunda-jsonforms-ui/src/lib/components/ui</directory>
+                  <includes>
+                    <include>**/LICENSE*</include>
+                  </includes>
+                  <filtering>false</filtering>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+
         </executions>
       </plugin>
     </plugins>
@@ -179,31 +233,42 @@
   <profiles>
     <profile>
       <id>docker</id>
-      <build><plugins><plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-dependency-plugin</artifactId>
-        <version>3.2.0</version>
-        <executions><execution>
-          <id>standalone-jsonforms-dependencies</id>
-          <phase>package</phase>
-          <goals><goal>copy-dependencies</goal></goals>
-          <configuration>
-            <includeScope>compile</includeScope>
-            <includeGroupIds>com.networknt,com.fasterxml.jackson.core,com.fasterxml.jackson.dataformat,org.springframework,org.yaml,com.ethlo.time</includeGroupIds>
-            <excludeGroupIds>org.springframework.boot</excludeGroupIds>
-            <outputDirectory>${project.build.directory}/docker-dependencies</outputDirectory>
-          </configuration>
-        </execution><execution>
-          <id>standalone-example-classpath</id>
-          <phase>package</phase>
-          <goals><goal>build-classpath</goal></goals>
-          <configuration>
-            <includeScope>compile</includeScope>
-            <excludeTypes>pom</excludeTypes>
-            <outputFile>${project.build.directory}/docker-classpath.txt</outputFile>
-          </configuration>
-        </execution></executions>
-      </plugin></plugins></build>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-dependency-plugin</artifactId>
+            <version>3.2.0</version>
+            <executions>
+              <execution>
+                <id>standalone-jsonforms-dependencies</id>
+                <goals>
+                  <goal>copy-dependencies</goal>
+                </goals>
+                <phase>package</phase>
+                <configuration>
+                  <includeScope>compile</includeScope>
+                  <includeGroupIds>com.networknt,com.fasterxml.jackson.core,com.fasterxml.jackson.dataformat,org.springframework,org.yaml,com.ethlo.time</includeGroupIds>
+                  <excludeGroupIds>org.springframework.boot</excludeGroupIds>
+                  <outputDirectory>${project.build.directory}/docker-dependencies</outputDirectory>
+                </configuration>
+              </execution>
+              <execution>
+                <id>standalone-example-classpath</id>
+                <goals>
+                  <goal>build-classpath</goal>
+                </goals>
+                <phase>package</phase>
+                <configuration>
+                  <includeScope>compile</includeScope>
+                  <excludeTypes>pom</excludeTypes>
+                  <outputFile>${project.build.directory}/docker-classpath.txt</outputFile>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
     </profile>
   </profiles>
 </project>

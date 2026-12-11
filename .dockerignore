@@ -18,3 +18,7 @@ plugin-ui/.local-renderers
 .env
 .env.*
 !.env.example
+
+demo/frontend/.fallow
+
+plugin-ui/packages/*/coverage

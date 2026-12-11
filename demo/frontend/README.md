@@ -1,5 +1,7 @@
 # Demo host TypeScript
 
+[Run the demo](../README.md) · [Workflow component](../../plugin-ui/packages/camunda-jsonforms-workflow/README.md) · [Server plugin](../../plugin/README.md)
+
 This private frontend belongs only to the Java demo. `plugin` and `plugin-ui`
 do not depend on it. The authored page and CSS live in
 `src/main/resources/static/workflow` in the demo project.
@@ -7,7 +9,10 @@ do not depend on it. The authored page and CSS live in
 Maven builds this TypeScript into `target/generated-resources/workflow/workflow.js`,
 copies it beside the page, and copies the complete built
 `camunda-jsonforms-workflow/dist` into `static/workflow/component`.
-The workflow bundle registers the workflow and appearance elements. The page
+The host imports the workflow bundle's side-effect-free `define.js` entry and
+registers `<camunda-jsonforms-workflow>` with shared engine URL, routing, error-model
+and session-interceptor defaults. The same factory call also registers the shared appearance element.
+Individual workflow instances supply their process key and start-mode override. The page
 shows four process choices, a session login for secured processes, and the active
 workflow beside its appearance settings. Credentials are sent only to the login
 endpoint, never saved in browser storage. Camunda's webapp session is shared with
@@ -15,7 +20,8 @@ Tasklist/Cockpit; session REST writes include the workflow CSRF header. Basic
 credentials remain supported for external REST clients.
 
 Build the UI packages first, then run `mvn package` from the repository root.
-For host-only iteration, run `pnpm install --frozen-lockfile` and `pnpm build`
+The demo shares Vite+ formatting/lint settings with `plugin-ui`; Maven verify also
+runs its formatting, lint and fallow checks. For host-only iteration, run `pnpm install --frozen-lockfile` and `pnpm build`
 in this directory, then re-copy resources with the demo Maven build.
 
 Run `pnpm test:integration` against the running Java demo (default

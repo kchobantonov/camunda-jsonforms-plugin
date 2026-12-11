@@ -1,0 +1,50 @@
+name: Prepare release version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release or next development version (0.0.1 or 0.0.2-SNAPSHOT)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+          package_json_file: plugin-ui/package.json
+      - name: Prepare synchronized versions
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          node plugin-ui/scripts/prepare-release.mjs "$RELEASE_VERSION"
+          pnpm --dir plugin-ui install --lockfile-only --ignore-scripts
+      - name: Open release preparation PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git checkout -b "release/$RELEASE_VERSION"
+          git add pom.xml plugin/pom.xml plugin-ui/pom.xml demo/pom.xml coverage/pom.xml plugin-ui/packages/*/package.json plugin-ui/pnpm-lock.yaml
+          git commit -m "Prepare version $RELEASE_VERSION"
+          git push origin "release/$RELEASE_VERSION"
+          gh pr create --base master --head "release/$RELEASE_VERSION" \
+            --title "Prepare version $RELEASE_VERSION" \
+            --body 'Synchronizes Maven and frontend versions. Run CI before merging; tag the merged release commit to publish.'
+          gh workflow run maven.yml --ref "release/$RELEASE_VERSION"

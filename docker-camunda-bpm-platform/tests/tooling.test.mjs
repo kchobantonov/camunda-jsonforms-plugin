@@ -125,7 +125,7 @@ test('unsupported javax servlet distributions fail explicitly', () => {
 test('generated JARs separate shared engine code from webapp-only classes and services', () => {
   const root = directory(),
     output = directory();
-  const pkg = 'plugin/target/classes/com/github/kchobantonov/camunda/jsonforms/';
+  const pkg = 'plugin/target/classes/io/github/kchobantonov/camunda/jsonforms/';
   for (const name of [
     'JsonFormsStandalonePlugin',
     'JsonFormsFormService',

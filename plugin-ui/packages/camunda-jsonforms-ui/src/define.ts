@@ -84,6 +84,15 @@ function merge(base: any, next: any): any {
     ]),
   );
 }
+// Clone registration-owned plain data while retaining callback functions and host objects.
+function copyDefaults(value: any): any {
+  if (Array.isArray(value)) return value.map(copyDefaults);
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype)
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, copyDefaults(item)]),
+    );
+  return value;
+}
 export type CamundaElement = HTMLElement &
   ElementOptions & {
     reload(): Promise<void>;
@@ -91,9 +100,14 @@ export type CamundaElement = HTMLElement &
     restart(): Promise<void>;
     reconcileInstance(id: string): Promise<void>;
   };
-function define(tagName: string, workflow: boolean): CustomElementConstructor {
+function define(
+  tagName: string,
+  workflow: boolean,
+  defaults: Partial<ElementOptions> = {},
+): CustomElementConstructor {
   const existing = customElements.get(tagName);
   if (existing) return existing;
+  const registrationDefaults = copyDefaults(defaults);
   class CamundaFormsElement extends HTMLElement {
     static observedAttributes = Object.keys(attributes);
     private controller = createController(this, workflow);
@@ -101,9 +115,14 @@ function define(tagName: string, workflow: boolean): CustomElementConstructor {
     private queued = false;
     private slotObserver?: MutationObserver;
     private inputs: Record<string, any> = {};
+    private defaults = {
+      ...copyDefaults(this.controller.state.options),
+      ...copyDefaults(registrationDefaults),
+    };
     constructor() {
       super();
       this.attachShadow({ mode: 'open' });
+      for (const name of properties) this.setOption(name, undefined);
     }
     connectedCallback() {
       const sanitize = () => {
@@ -170,13 +189,16 @@ function define(tagName: string, workflow: boolean): CustomElementConstructor {
     }
     private setOption(name: string, value: any) {
       const recovered = this.controller.inputError(name);
-      if (this.inputs[name] === value) {
+      const fallback = copyDefaults((this.defaults as any)[name]);
+      const resolved =
+        name === 'config' ? merge(fallback, value) : value === undefined ? fallback : value;
+      const previous = (this.controller.state.options as any)[name];
+      if ((value !== undefined && this.inputs[name] === value) || previous === resolved) {
+        this.inputs[name] = value;
         if (recovered) this.schedule();
         return;
       }
       this.inputs[name] = value;
-      const resolved = name === 'config' ? merge(undefined, value) : value;
-      const previous = (this.controller.state.options as any)[name];
       (this.controller.state.options as any)[name] = resolved;
       if (name === 'processInstanceId') this.controller.bindInstance(resolved);
       if (
@@ -184,8 +206,8 @@ function define(tagName: string, workflow: boolean): CustomElementConstructor {
         previous !== resolved
       )
         this.controller.state.instanceId = this.controller.state.options.processInstanceId;
-      if (name === 'dark' && !this.inputs.mode)
-        this.controller.state.options.mode = value ? 'dark' : 'light';
+      if (name === 'dark' && !this.inputs.mode && registrationDefaults.mode === undefined)
+        this.controller.state.options.mode = resolved ? 'dark' : 'light';
       // Router echoes the step we just emitted: update config without a second fetch.
       const echo =
         (name === 'processInstanceId' &&
@@ -242,8 +264,11 @@ function define(tagName: string, workflow: boolean): CustomElementConstructor {
 export function registerFormElement() {
   return define('camunda-jsonforms-form', false);
 }
-export function registerWorkflowElement() {
-  return define('camunda-jsonforms-workflow', true);
+export function registerWorkflowElement(
+  tagName = 'camunda-jsonforms-workflow',
+  defaults: Partial<ElementOptions> = {},
+) {
+  return define(tagName, true, defaults);
 }
 declare global {
   interface HTMLElementTagNameMap {

@@ -1,0 +1,13 @@
+{
+  "entry": ["src/main.ts"],
+  "supportEntry": ["tests/*.mjs"],
+  "ignorePatterns": ["node_modules/**"],
+  "rules": {
+    "unused-exports": "error",
+    "unused-files": "error",
+    "unresolved-imports": "error",
+    "unlisted-dependencies": "error",
+    "unused-dependencies": "error",
+    "circular-dependencies": "error"
+  }
+}

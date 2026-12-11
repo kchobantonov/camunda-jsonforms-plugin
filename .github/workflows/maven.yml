@@ -1,14 +1,18 @@
 name: Java and Svelte CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [master]
   pull_request:
     branches: [master]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,15 +27,30 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: maven
-      - name: Verify UI
+      - name: Install browser system libraries
         run: |
           pnpm --dir plugin-ui install --frozen-lockfile
-          pnpm --dir plugin-ui --filter camunda-jsonforms-ui exec playwright install --with-deps chromium
-          pnpm --dir plugin-ui build
-          pnpm --dir plugin-ui lint
-          pnpm --dir plugin-ui check-format
-          pnpm --dir plugin-ui fallow:check
-          pnpm --dir plugin-ui test
-          pnpm --dir plugin-ui pack:ui
-      - name: Build and test Java plugin and demo
-        run: mvn -B package --file pom.xml
+          pnpm --dir plugin-ui --filter camunda-jsonforms-ui exec playwright install-deps chromium
+      - name: Build and verify everything
+        run: mvn -B clean verify --file pom.xml
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          include-hidden-files: true
+          path: |
+            **/target/surefire-reports/**
+            plugin-ui/packages/camunda-jsonforms-ui/.vitest/attachments/**
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-and-api-reports
+          if-no-files-found: warn
+          path: |
+            coverage/target/site/jacoco-aggregate/**
+            plugin/target/site/jacoco/**
+            demo/target/site/jacoco/**
+            plugin-ui/packages/*/coverage/**
+            plugin/target/reports/apidocs/**
+            plugin/target/checkstyle-result.xml
+            demo/target/checkstyle-result.xml

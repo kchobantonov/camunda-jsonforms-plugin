@@ -2,7 +2,9 @@
 
 All three root Dockerfiles build the Community Tomcat distribution directly and
 then add JSON Forms. See [Docker configuration](../docs/docker.md) for build/run
-instructions and settings.
+instructions and settings. See the [server Maven guide](../plugin/README.md) for
+Spring Boot integration and [release instructions](../README.md#releases) for
+publishing the images.
 
 - `download.sh` installs the versioned distribution, JDBC drivers and JMX agent.
 - `camunda-tomcat.sh` and `camunda-lib.sh` provide the upstream runtime behavior.

@@ -16,7 +16,8 @@
     "build": "pnpm check",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vp test --run",
-    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "test:coverage": "vp test --run --coverage"
   },
   "dependencies": {
     "@chobantonov/camunda-jsonforms": "workspace:*",
@@ -54,6 +55,7 @@
     "@tailwindcss/vite": "catalog:",
     "@types/lodash": "catalog:",
     "@vitest/browser-playwright": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "playwright": "^1.65.2",
     "shadcn-svelte": "catalog:",
     "svelte-check": "catalog:",

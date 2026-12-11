@@ -144,6 +144,22 @@
   }
 </script>
 
+{#snippet errorDetails(rawLabels: boolean, disabled: boolean)}
+  <Alert.Description>{displayError?.message}</Alert.Description>
+  {#each model.error?.actions ?? [] as action (action)}
+    <Button
+      variant="outline"
+      type="button"
+      onclick={() => controller[action as 'refresh' | 'restart']()}
+      {disabled}
+      >{controller.hostText(
+        action,
+        rawLabels ? action : action === 'refresh' ? 'Refresh' : 'Restart',
+      )}</Button
+    >
+  {/each}
+{/snippet}
+
 <div
   bind:this={container}
   data-theme={options.theme ?? 'slate'}
@@ -186,13 +202,7 @@
             onhandleaction={errorAction}
           />
           {#snippet failed()}
-            <Alert.Description>{displayError?.message}</Alert.Description>
-            {#each model.error?.actions ?? [] as action (action)}<Button
-                variant="outline"
-                type="button"
-                onclick={() => controller[action as 'refresh' | 'restart']()}
-                >{controller.hostText(action, action)}</Button
-              >{/each}
+            {@render errorDetails(true, false)}
           {/snippet}
         </svelte:boundary>
       {:else}
@@ -207,14 +217,7 @@
             ),
           )}
         </Alert.Title>
-        <Alert.Description>{displayError?.message}</Alert.Description>
-        {#each model.error?.actions ?? [] as action (action)}<Button
-            variant="outline"
-            type="button"
-            onclick={() => controller[action as 'refresh' | 'restart']()}
-            disabled={model.loading}
-            >{controller.hostText(action, action === 'refresh' ? 'Refresh' : 'Restart')}</Button
-          >{/each}
+        {@render errorDetails(false, model.loading)}
       {/if}
     </Alert.Root>
   {:else if model.step?.kind === 'completed'}
@@ -239,7 +242,7 @@
       <Alert.Root class="camunda-workflow-notice mb-3">
         <InfoIcon aria-hidden="true" />
         <Alert.Description>{controller.noticeText()}</Alert.Description>
-        <Alert.Action>
+        <Alert.Action class="top-1/2 inline-flex -translate-y-1/2">
           <Button
             variant="ghost"
             size="icon-sm"

@@ -1,4 +1,4 @@
-import type { CamundaElement } from 'camunda-jsonforms-workflow';
+import type { CamundaElement } from '@chobantonov/camunda-jsonforms-svelte-shadcn-workflow-webcomponent';
 import { errorUimodel } from './error-uimodel';
 interface ProcessInfo {
   key: string;
@@ -24,6 +24,19 @@ const key = params.get('process-definition-key');
 let session: Session;
 let workflow: CamundaElement | undefined;
 let selected: ProcessInfo | undefined;
+function syncPageAppearance() {
+  requestAnimationFrame(() => {
+    const surface = workflow?.shadowRoot?.querySelector('.camunda-form');
+    if (!surface) return;
+    const styles = getComputedStyle(surface);
+    const root = document.documentElement.style;
+    root.setProperty('--page', styles.backgroundColor);
+    root.setProperty('--ink', styles.color);
+    root.setProperty('--muted', `hsl(${styles.getPropertyValue('--muted-foreground')})`);
+    root.setProperty('--border', `hsl(${styles.getPropertyValue('--border')})`);
+  });
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncPageAppearance);
 async function sessionRequest(path: string, body?: unknown): Promise<Session> {
   const response = await fetch(new URL('workflow/api/' + path, applicationRoot), {
     credentials: 'same-origin',
@@ -84,20 +97,7 @@ function selectedView() {
   }
   workflow = document.createElement('camunda-jsonforms-workflow') as CamundaElement;
   workflow.id = 'wf';
-  workflow.url = api;
-  workflow.locationParam = 'workflow';
   workflow.startMode = selected.startForm ? 'form' : 'auto';
-  workflow.errorUimodel = errorUimodel;
-  workflow.interceptors = [
-    {
-      request(input, init) {
-        const headers = new Headers(input instanceof Request ? input.headers : undefined);
-        new Headers(init?.headers).forEach((v, k) => headers.set(k, v));
-        headers.set('X-Workflow-CSRF', session.csrfToken);
-        return [input, { ...init, headers, credentials: 'same-origin' }];
-      },
-    },
-  ];
   workflow.processDefinitionKey = selected.key;
   workflow.addEventListener('step-change', (event) => {
     const step = (event as CustomEvent).detail;
@@ -123,12 +123,28 @@ function selectedView() {
   appearance.addEventListener('appearance-change', (event) => {
     document.documentElement.dataset.mode = (event as CustomEvent).detail.mode;
     document.documentElement.lang = (event as CustomEvent).detail.locale;
+    syncPageAppearance();
   });
 }
 try {
-  await import(
-    /* @vite-ignore */ new URL('./component/camunda-jsonforms-workflow.js', location.href).href
-  );
+  const { define: defineWorkflow } = (await import(
+    /* @vite-ignore */ new URL('./component/define.js', location.href).href
+  )) as typeof import('@chobantonov/camunda-jsonforms-svelte-shadcn-workflow-webcomponent/define');
+  defineWorkflow('camunda-jsonforms-workflow', {
+    url: api,
+    locationParam: 'workflow',
+    errorUimodel,
+    interceptors: [
+      {
+        request(input, init) {
+          const headers = new Headers(input instanceof Request ? input.headers : undefined);
+          new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
+          headers.set('X-Workflow-CSRF', session.csrfToken);
+          return [input, { ...init, headers, credentials: 'same-origin' }];
+        },
+      },
+    ],
+  });
   await Promise.all([
     customElements.whenDefined('camunda-jsonforms-workflow'),
     customElements.whenDefined('camunda-jsonforms-appearance'),

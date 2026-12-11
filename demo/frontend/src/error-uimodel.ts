@@ -1,4 +1,4 @@
-import type { ErrorUimodel } from 'camunda-jsonforms-workflow';
+import type { ErrorUimodel } from '@chobantonov/camunda-jsonforms-svelte-shadcn-workflow-webcomponent';
 
 export const errorUimodel: ErrorUimodel = {
   uischema: {

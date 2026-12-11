@@ -1,6 +1,7 @@
 {
   "name": "@chobantonov/camunda-jsonforms",
   "version": "0.0.1-SNAPSHOT",
+  "private": true,
   "license": "Apache-2.0",
   "files": [
     "lib"
@@ -16,7 +17,8 @@
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit",
     "test": "vp test --run",
-    "clean": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\""
+    "clean": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\"",
+    "test:coverage": "vp test --run --coverage"
   },
   "dependencies": {
     "@jsonforms/core": "catalog:",
@@ -26,6 +28,7 @@
   },
   "devDependencies": {
     "@types/lodash": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",

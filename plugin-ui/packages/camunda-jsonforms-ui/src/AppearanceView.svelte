@@ -12,6 +12,7 @@
     designSystemThemes,
     designSystemRadii,
     designSystemFonts,
+    buildShadcnDesignSystemCss,
   } from '@chobantonov/jsonforms-svelte-shadcn';
   import { appearanceProperties, type AppearanceValue } from './appearance-model';
   import { isolatedStyles } from './styles';
@@ -23,7 +24,18 @@
   }: { model: { value: AppearanceValue; message: string }; change: () => void; reset: () => void } =
     $props();
   let copied = $state('');
-  const styles = isolatedStyles(css);
+  const baseStyles = isolatedStyles(css);
+  const styles = $derived(
+    baseStyles +
+      '\n' +
+      isolatedStyles(
+        buildShadcnDesignSystemCss(
+          model.value.designSystem,
+          '[data-theme]',
+          "[data-theme][data-mode='dark']",
+        ),
+      ),
+  );
   const embed = $derived(
     '<camunda-jsonforms-workflow\n' +
       Object.entries({
@@ -37,6 +49,12 @@
         .join('\n') +
       '\n></camunda-jsonforms-workflow>',
   );
+  type SelectField = {
+    key: string;
+    label: string;
+    options: readonly { value: string; label: string }[];
+  };
+  type UpdateSelect = (value: string) => void;
   const selects = [
     {
       key: 'mode',
@@ -96,7 +114,10 @@
         ['bottom', 'Below the form'],
       ],
     },
-  ];
+  ].map((field) => ({
+    ...field,
+    options: field.options.map(([value, label]) => ({ value, label })),
+  }));
   const designSelects = [
     { key: 'style', label: 'Preset', options: designSystemStyles },
     { key: 'theme', label: 'Theme', options: designSystemThemes },
@@ -105,8 +126,32 @@
   ];
 </script>
 
+{#snippet selectField(field: SelectField, value: string, update: UpdateSelect)}
+  <div class="space-y-2">
+    <Label for={field.key}>{field.label}</Label>
+    <NativeSelect.Root
+      id={field.key}
+      class="w-full"
+      {value}
+      onchange={(event) => {
+        update(event.currentTarget.value);
+        change();
+      }}
+    >
+      {#each field.options as option (option.value)}
+        <NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>
+      {/each}
+    </NativeSelect.Root>
+  </div>
+{/snippet}
+
 <svelte:element this={"style"}>{styles}</svelte:element>
-<div class="camunda-form" data-theme="slate" data-mode={model.value.mode}>
+<div
+  class="camunda-form"
+  data-theme={model.value.designSystem.theme}
+  data-style={model.value.designSystem.style}
+  data-mode={model.value.mode}
+>
   <Card.Root>
     <Card.Header
       ><Card.Title>Appearance</Card.Title><Card.Description
@@ -118,40 +163,18 @@
           ><Alert.Description>{model.message}</Alert.Description></Alert.Root
         >{/if}
       {#each designSelects as field (field.key)}
-        <div class="space-y-2">
-          <Label for={field.key}>{field.label}</Label>
-          <NativeSelect.Root
-            id={field.key}
-            class="w-full"
-            value={String(model.value.designSystem[field.key])}
-            onchange={(event) => {
-              model.value.designSystem[field.key] = event.currentTarget.value;
-              change();
-            }}
-          >
-            {#each field.options as option (option.value)}<NativeSelect.Option value={option.value}
-                >{option.label}</NativeSelect.Option
-              >{/each}
-          </NativeSelect.Root>
-        </div>
+        {@render selectField(field, String(model.value.designSystem[field.key]), (value) => {
+          model.value.designSystem[field.key] = value;
+        })}
       {/each}
       {#each selects as field (field.key)}
-        <div class="space-y-2">
-          <Label for={field.key}>{field.label}</Label>
-          <NativeSelect.Root
-            id={field.key}
-            class="w-full"
-            value={String(model.value[field.key as keyof AppearanceValue])}
-            onchange={(event) => {
-              Object.assign(model.value, { [field.key]: event.currentTarget.value });
-              change();
-            }}
-          >
-            {#each field.options as option (option[0])}<NativeSelect.Option value={option[0]}
-                >{option[1]}</NativeSelect.Option
-              >{/each}
-          </NativeSelect.Root>
-        </div>
+        {@render selectField(
+          field,
+          String(model.value[field.key as keyof AppearanceValue]),
+          (value) => {
+            Object.assign(model.value, { [field.key]: value });
+          },
+        )}
       {/each}
       <div class="space-y-2">
         <Label for="primary-color">Primary colour override</Label>

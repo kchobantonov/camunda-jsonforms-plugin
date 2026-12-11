@@ -8,10 +8,15 @@ test layout and distribution. This package provides:
 - `<camunda-jsonforms-workflow>`: start/resume an instance and follow user tasks,
   including parallel tasks, waiting, completion and suspension recovery.
 
-This is a private implementation package. The public packages are
-`camunda-jsonforms-form` registers its matching form tag.
-`camunda-jsonforms-workflow` registers the workflow and appearance tags.
-Shared implementation imports do not register tags.
+This is a private implementation package shared by the
+[internal form entry](../camunda-jsonforms-form/README.md) and the
+[public workflow package](../camunda-jsonforms-workflow/README.md).
+The form entry registers its matching form tag; the workflow entry registers the
+workflow and appearance tags. Shared implementation imports do not register tags.
+The workflow package also exposes `/define` for application-specific tags and defaults.
+
+For backend installation, see the [server Maven guide](../../../plugin/README.md).
+For application code and a runnable host, see the [demo guide](../../../demo/README.md).
 
 Both use one Svelte view with the current shadcn base/extended renderers.
 Set engine identifiers after listeners and interceptors; naming a form starts
@@ -19,7 +24,7 @@ loading. Objects use JavaScript properties or JSON attributes. Public attributes
 use kebab-case (`process-definition-key`, `error-uimodel`, `design-system`).
 
 ```js
-import 'camunda-jsonforms-workflow';
+import '@chobantonov/camunda-jsonforms-svelte-shadcn-workflow-webcomponent';
 await customElements.whenDefined('camunda-jsonforms-workflow');
 const form = document.createElement('camunda-jsonforms-workflow');
 form.interceptors = [
@@ -70,7 +75,7 @@ fetches authorized users and supplies ordinary schema choices to shadcn.
 
 ## Complete element API
 
-Both fixed tags expose these properties. Scalar HTML attributes use kebab-case.
+The form and workflow tags expose these properties. Scalar HTML attributes use kebab-case.
 Object/array attributes contain JSON; JavaScript property values stay typed.
 Removing an attribute removes that explicit value. Set interceptors as a property.
 
@@ -132,10 +137,11 @@ Events bubble and cross the shadow boundary. Listeners receive response copies.
 The workflow's waiting/completed/error slots and `form-header`/`form-footer` slots
 are presentation hooks; error UI data never becomes business submission data.
 
-The React reference additionally offers application-specific tag factories and
-fixed start variables. Our distribution uses fixed public tags;
-a host wrapper supplies environment defaults, and authoritative fixed variables
-belong in server validation. Its Ant Design themes, custom controls and remote
+The public workflow package offers a side-effect-free `/define` factory for
+application-specific tags and defaults such as the server URL, config and
+interceptors. Element properties and attributes override those defaults; see
+[registration examples](../camunda-jsonforms-workflow/README.md#register-a-tag-with-application-defaults).
+Authoritative fixed variables belong in server validation. Its Ant Design themes, custom controls and remote
 document widgets are not portable Svelte APIs. External data, host errors and
 renderer defaults are now exposed without importing those components.
 

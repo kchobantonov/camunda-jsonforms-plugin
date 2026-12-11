@@ -5,12 +5,14 @@
     "scripts/*.mjs",
     "packages/camunda-jsonforms-ui/component-build.ts",
     "packages/camunda-jsonforms-ui/svelte.config.js",
-    "packages/camunda-jsonforms-ui/types/index.d.ts"
+    "packages/camunda-jsonforms-ui/types/index.d.ts",
+    "packages/camunda-jsonforms-ui/tests/check-package.mjs",
+    "packages/camunda-jsonforms-ui/types/define.d.ts"
   ],
   "publicPackages": [
     "@chobantonov/camunda-jsonforms",
-    "camunda-jsonforms-form",
-    "camunda-jsonforms-workflow"
+    "@chobantonov/camunda-jsonforms-svelte-shadcn-form-webcomponent",
+    "@chobantonov/camunda-jsonforms-svelte-shadcn-workflow-webcomponent"
   ],
   "ignorePatterns": [
     "node/**",
@@ -18,7 +20,8 @@
     ".local-renderers/**",
     ".artifacts/**",
     ".fallow/**",
-    ".pnpm-store/**"
+    ".pnpm-store/**",
+    "packages/*/coverage/**"
   ],
   "rules": {
     "unused-files": "error",

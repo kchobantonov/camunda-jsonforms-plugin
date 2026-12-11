@@ -8,6 +8,12 @@ importers:
 
   .:
     devDependencies:
+      '@chobantonov/camunda-jsonforms-svelte-shadcn-workflow-webcomponent':
+        specifier: link:../../plugin-ui/packages/camunda-jsonforms-workflow
+        version: link:../../plugin-ui/packages/camunda-jsonforms-workflow
+      fallow:
+        specifier: 3.52.0
+        version: 3.52.0
       playwright:
         specifier: ^1.65.2
         version: 1.65.2
@@ -34,6 +40,50 @@ packages:
 
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
+
+  '@fallow-cli/darwin-arm64@3.52.0':
+    resolution: {integrity: sha512-gdC3dc/YBghquVSs9SrB5fO0oAWVN8br+EHiz8snJylQK6iKNyrsjIAR0bHIKuPrRinvnW9VrMSitTcAK394ww==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@fallow-cli/darwin-x64@3.52.0':
+    resolution: {integrity: sha512-JL5347HxjOPw9RmToWk2Rqz68yMEejQGsX2LACmSw9vQdEnueMjWhqF1f59j1NDGUqUrROIZxhtK9EJgxX2bPA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@fallow-cli/linux-arm64-gnu@3.52.0':
+    resolution: {integrity: sha512-ykl6APZtGrGn8TbDCZbDaOtOBkapXX0ij6XXvu9odqpPU/Jx/w48ynBh/ofqM8T05c9U9/D4CA2W1KB0VwsvlA==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@fallow-cli/linux-arm64-musl@3.52.0':
+    resolution: {integrity: sha512-nBlumfFvQv5a24wkj0lEUQhgvnDmeSCud+XruwzCLZP1biEn4jPvTRKeYxdMXJ+eZ7yYVd7C3eum2AA6FR5x4g==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@fallow-cli/linux-x64-gnu@3.52.0':
+    resolution: {integrity: sha512-3pT7m/vjXp6BBo7KcMBHifcd+7q7fv0ecneYTsLpsLGvRqxYbi4mypqpvbahIjOyV4I/3Qrx8vcRY1V5fXVxqA==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@fallow-cli/linux-x64-musl@3.52.0':
+    resolution: {integrity: sha512-bP5vdyPaKo+R+KArIaNBnIWWELOeNridM8ovzyNzoOt0YX9MWpLr0G+7s1oMIO0jYGw4eInizZakaJTrLv8+BQ==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@fallow-cli/win32-arm64-msvc@3.52.0':
+    resolution: {integrity: sha512-XW11bt8a9INEzfB+tzP47k7FuxqIryKZZ/7aZyfnXW2PJ0OHUfG4CN0diz/1T6/G/nl177T5/9fARoHVBc7zuA==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@fallow-cli/win32-x64-msvc@3.52.0':
+    resolution: {integrity: sha512-kSl0gyCjBA4fhhDOXTjEloZS2PEV9Q+HghzUK41QxzOW8lycHFpoIhPV4YLcA/3jDbdsqp8HYS4AKwGR5tcuLw==}
+    cpu: [x64]
+    os: [win32]
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -648,6 +698,11 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
+  fallow@3.52.0:
+    resolution: {integrity: sha512-OIOxc3xibsNSYEhhj73bw93cq2NGxacShGYDBwSIMTllODA122ZOJJNhwgPPJgRM0pHO80gy6f4ROoVtCUKDpw==}
+    engines: {node: '>=22'}
+    hasBin: true
+
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
     engines: {node: '>=12.0.0'}
@@ -969,6 +1024,30 @@ snapshots:
   '@babel/runtime@7.29.17': {}
 
   '@blazediff/core@1.10.0': {}
+
+  '@fallow-cli/darwin-arm64@3.52.0':
+    optional: true
+
+  '@fallow-cli/darwin-x64@3.52.0':
+    optional: true
+
+  '@fallow-cli/linux-arm64-gnu@3.52.0':
+    optional: true
+
+  '@fallow-cli/linux-arm64-musl@3.52.0':
+    optional: true
+
+  '@fallow-cli/linux-x64-gnu@3.52.0':
+    optional: true
+
+  '@fallow-cli/linux-x64-musl@3.52.0':
+    optional: true
+
+  '@fallow-cli/win32-arm64-msvc@3.52.0':
+    optional: true
+
+  '@fallow-cli/win32-x64-msvc@3.52.0':
+    optional: true
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
@@ -1327,6 +1406,19 @@ snapshots:
       '@types/estree': 1.0.11
 
   expect-type@1.4.0: {}
+
+  fallow@3.52.0:
+    dependencies:
+      detect-libc: 2.1.2
+    optionalDependencies:
+      '@fallow-cli/darwin-arm64': 3.52.0
+      '@fallow-cli/darwin-x64': 3.52.0
+      '@fallow-cli/linux-arm64-gnu': 3.52.0
+      '@fallow-cli/linux-arm64-musl': 3.52.0
+      '@fallow-cli/linux-x64-gnu': 3.52.0
+      '@fallow-cli/linux-x64-musl': 3.52.0
+      '@fallow-cli/win32-arm64-msvc': 3.52.0
+      '@fallow-cli/win32-x64-msvc': 3.52.0
 
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:

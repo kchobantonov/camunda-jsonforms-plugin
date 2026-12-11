@@ -1,0 +1,25 @@
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+  <!-- The Central plugin requires a server entry even when skipUpload is true.
+       These placeholders are for no-upload validation only, never publication. -->
+  <servers>
+    <server>
+      <id>central</id>
+      <username>dry-run-only</username>
+      <password>dry-run-only</password>
+    </server>
+  </servers>
+  <profiles>
+    <profile>
+      <id>central-dry-run</id>
+      <properties>
+        <central.skipUpload>true</central.skipUpload>
+        <central.ignorePublishedComponents>false</central.ignorePublishedComponents>
+        <gpg.skip>true</gpg.skip>
+        <skipBrowserTests>true</skipBrowserTests>
+      </properties>
+    </profile>
+  </profiles>
+  <activeProfiles><activeProfile>central-dry-run</activeProfile></activeProfiles>
+</settings>

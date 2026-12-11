@@ -47,3 +47,9 @@ demo/frontend/node_modules/
 
 # Docker preparation tooling dependencies
 docker-camunda-bpm-platform/node_modules/
+
+# Demo frontend static-analysis cache
+demo/frontend/.fallow/
+
+# Authored frontend code coverage reports
+plugin-ui/packages/*/coverage/

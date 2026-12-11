@@ -1,3 +1,4 @@
+import { coverage } from '../../coverage.config';
 import { defineConfig } from 'vite-plus';
 import { playwright } from '@vitest/browser-playwright';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -72,6 +73,15 @@ export default defineConfig({
   },
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   test: {
+    coverage: {
+      ...coverage,
+      allowExternal: true,
+      include: [
+        ...coverage.include,
+        '../camunda-jsonforms-workflow/src/**/*.ts',
+        '../camunda-jsonforms-form/src/**/*.ts',
+      ],
+    },
     include: ['tests/**/*.test.ts'],
     browser: { enabled: true, provider: playwright(), instances: [{ browser: 'chromium' }] },
   },

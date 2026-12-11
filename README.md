@@ -7,6 +7,38 @@ workflow element for standalone pages. See [UI development and packaging](plugin
 and the [migration specification](docs/form-validation-and-webcomponents-spec.md).
 The Java demo includes `/workflow/`, with four public/secured workflows and live appearance settings.
 
+## Documentation and subprojects
+
+Start with the server guide when adding JSON Forms to a Camunda application, or
+with the workflow guide when embedding a process UI in a separate website.
+The npm workflow component connects to a server with the Maven integration installed.
+
+| Subproject / guide | What it covers |
+| --- | --- |
+| [Server Maven plugin](plugin/README.md) | Maven installation, `@EnableJsonForms`, form deployment, validation and host configuration |
+| [Workflow web component](plugin-ui/packages/camunda-jsonforms-workflow/README.md) | npm installation, custom tags/defaults, process hosting, appearance panel and authentication integration |
+| [Runnable Java demo](demo/README.md) | Local database, startup, example processes, credentials and live integration checks |
+| [Frontend workspace](plugin-ui/README.md) | Node/pnpm setup, package layout, builds, quality checks and packaging |
+| [TypeScript core](plugin-ui/packages/camunda/README.md) | Private transport, variable mapping and workflow logic shared by the UI components |
+| [Shared Svelte UI](plugin-ui/packages/camunda-jsonforms-ui/README.md) | Private implementation, component properties/events, renderer settings and maintenance |
+| [Tasklist/Cockpit form component](plugin-ui/packages/camunda-jsonforms-form/README.md) | Private form component bundled in the server JAR |
+| [Demo frontend](demo/frontend/README.md) | Application-owned workflow registration, session handling and browser smoke checks |
+| [Release procedure](docs/releasing.md) | Maven Central, npm and Docker setup, publication and recovery |
+| [Quality rules](config/README.md) | Java/POM formatting, explicit imports, API Javadoc, Vite+ and CI checks |
+| [Coverage reports](coverage/README.md) | Backend aggregation and frontend HTML/XML/LCOV report locations |
+| [Docker assembly](docker-camunda-bpm-platform/README.md) | Runtime build scripts and image maintenance; see [image usage](docs/docker.md) for running/configuring containers |
+
+The version examples describe the intended release coordinates. Until those
+versions are published, use the local Maven installation and workflow tarball
+instructions in the respective guides.
+
+For form authors, see [form resources](docs/form-resources.md), the
+[variable mapping reference](#form-variables), [server validation](#server-side-schema-validation),
+[task action validation](docs/task-action-validation.md), and
+[submission auditing](docs/submission-audit.md).
+For maintainers, see [release setup](#releases) and
+[shadcn component maintenance](plugin-ui/packages/camunda-jsonforms-ui/SHADCN.md).
+
 ## Form variables
 
 The form's `*.schema.json` has `type: object`: its root properties are the process variables.
@@ -498,6 +530,29 @@ Open <http://localhost:8080/camunda>. These images retain the standalone Tomcat
 runtime; they do not include the Spring Boot demo. See [Docker configuration](docs/docker.md)
 for image variants, native engine settings, authentication, renderer inputs and
 Keycloak credentials supplied at runtime.
+
+### Releases
+
+Follow the [Maven, npm and Docker release procedure](docs/releasing.md) for registry
+setup, release-version preparation, verification, tagging, publishing, first npm
+bootstrap, partial-release recovery and the next SNAPSHOT cycle.
+
+One Git tag coordinates the integration version across Maven Central, the public
+workflow npm package, and all three Docker variants. The Camunda runtime version
+is independent. The demo and coverage Maven modules and internal UI npm packages
+are not published. See [workflow usage](plugin-ui/packages/camunda-jsonforms-workflow/README.md)
+for the standalone component's installation and registration API.
+
+### Code quality and coverage
+
+Use `mvn spotless:apply` to format Java sources/imports and reactor POMs. Run
+`mvn spotless:check checkstyle:check` for a quick source/API check. Vite+ remains
+the frontend formatter; `pnpm --dir plugin-ui format` repairs its formatting.
+
+`mvn clean verify` enforces the formatting/import/Javadoc rules, runs tests with
+JaCoCo and Vitest V8 coverage, and generates API documentation. GitHub CI uploads
+the resulting reports. See [quality rules and commands](config/README.md) and
+[coverage report locations](coverage/README.md).
 
 ### Continuous Integration
 

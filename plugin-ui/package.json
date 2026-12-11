@@ -17,7 +17,9 @@
     "lint:svelte": "eslint packages/camunda-jsonforms-ui/src",
     "fallow": "fallow",
     "fallow:report": "fallow --format json --pretty --output-file .fallow/report.json",
-    "fallow:check": "fallow dead-code --fail-on-issues"
+    "fallow:check": "fallow dead-code --fail-on-issues",
+    "test:package": "pnpm --filter camunda-jsonforms-ui exec node tests/check-package.mjs",
+    "test:coverage": "pnpm -r --if-present test:coverage"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

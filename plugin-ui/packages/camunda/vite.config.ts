@@ -1,3 +1,4 @@
+import { coverage } from '../../coverage.config';
 import { defineConfig } from 'vite-plus';
 import { fileURLToPath } from 'node:url';
 export default defineConfig({
@@ -9,5 +10,5 @@ export default defineConfig({
       ),
     },
   },
-  test: { include: ['tests/**/*.test.ts'], environment: 'node' },
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', coverage },
 });

@@ -18,7 +18,7 @@ export function prepareOverlay(repository, destination) {
   const output = resolve(destination);
   if (root === output) throw new Error('The overlay output must differ from the source repository');
   const classes = join(root, 'plugin/target/classes');
-  const prefix = 'com/github/kchobantonov/camunda/jsonforms/';
+  const prefix = 'io/github/kchobantonov/camunda/jsonforms/';
   const restClasses = new Set([
     'JsonFormsRestExceptionHandler',
     'JsonFormsValidatorExceptionHandler',
